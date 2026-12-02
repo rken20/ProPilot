@@ -3,6 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import { cx } from "@/components/ui";
 
 const TABS = [
+  { href: "/admin", label: "Dashboard" },
   { href: "/admin/payments", label: "Payments and plans" },
   { href: "/admin/accounts", label: "Accounts" },
   { href: "/admin/reports", label: "Reports" },

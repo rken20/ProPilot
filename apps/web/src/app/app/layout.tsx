@@ -66,6 +66,7 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
     // MyHomeSeller staff only: GCash payments waiting for a check.
     ...(superAdmin
       ? [
+          { href: "/admin", label: "Admin dashboard" },
           { href: "/admin/payments", label: "Payments to check", count: paymentsWaiting },
           { href: "/admin/accounts", label: "Accounts" },
         ]
