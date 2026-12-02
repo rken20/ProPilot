@@ -78,8 +78,11 @@ export function Panel({
   action,
   flush = false,
   className,
+  id,
   children,
 }: {
+  /** For linking straight to this panel. */
+  id?: string;
   title: ReactNode;
   icon?: ReactNode;
   /** A 3D icon beside the title, as on the dashboard. */
@@ -90,7 +93,7 @@ export function Panel({
   children: ReactNode;
 }) {
   return (
-    <section className={cx("flex flex-col overflow-hidden rounded-[1.5rem] border border-line bg-white shadow-[var(--shadow-card)]", className)}>
+    <section id={id} className={cx("flex flex-col overflow-hidden rounded-[1.5rem] border border-line bg-white shadow-[var(--shadow-card)]", className)}>
       <div className="flex items-center justify-between gap-3 bg-frame-1 px-5 py-3 text-white">
         <h2 className="flex min-w-0 items-center gap-2.5 text-base font-extrabold tracking-tight">
           {icon3d ? <Icon3d name={icon3d} size={26} /> : icon}

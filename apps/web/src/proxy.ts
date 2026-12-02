@@ -4,9 +4,9 @@ import { NextResponse, type NextRequest } from "next/server";
 // /privacy and the data deletion callback must be reachable without signing in (Meta checks them).
 // /l/<id> is a listing's public page, for anyone with the link.
 // /manifest.webmanifest lets a phone install the app; browsers fetch it without the session cookie.
-// /get-app explains how to install it.
+// /get-app explains how to install it; /plans is the next step, choosing a plan before signing up.
 // /robots.txt and /sitemap.xml tell search engines which pages to list.
-const PUBLIC_PATHS = ["/", "/l", "/properties", "/robots.txt", "/sitemap.xml", "/manifest.webmanifest", "/get-app", "/alerts", "/login", "/signup", "/forgot-password", "/auth", "/privacy", "/api/meta/data-deletion", "/api/meta/webhook", "/api/cron"];
+const PUBLIC_PATHS = ["/", "/l", "/properties", "/robots.txt", "/sitemap.xml", "/manifest.webmanifest", "/get-app", "/plans", "/alerts", "/login", "/signup", "/forgot-password", "/auth", "/privacy", "/api/meta/data-deletion", "/api/meta/webhook", "/api/cron"];
 
 /**
  * Refreshes the Supabase session cookie on every request and sends signed-out

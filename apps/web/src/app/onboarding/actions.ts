@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createBusinessSchema } from "@propilot/shared";
 import { BUSINESS_COOKIE, requireUser } from "@/lib/auth";
+import { PLAN_COOKIE, afterSetupPath } from "@/lib/chosen-plan";
 import { fieldErrorsFrom, str, type FormState } from "@/lib/form";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -32,6 +33,10 @@ export async function createBusiness(_prev: FormState, form: FormData): Promise<
     console.error("[billing] claim grants failed:", e instanceof Error ? e.message : String(e));
   }
 
-  (await cookies()).set(BUSINESS_COOKIE, id, { httpOnly: true, sameSite: "lax", path: "/", secure: true });
-  redirect("/app?notice=welcome");
+  const jar = await cookies();
+  jar.set(BUSINESS_COOKIE, id, { httpOnly: true, sameSite: "lax", path: "/", secure: true });
+  // If they picked a paid plan before signing up, Billing opens on it; otherwise the dashboard.
+  const picked = jar.get(PLAN_COOKIE)?.value;
+  jar.delete(PLAN_COOKIE);
+  redirect(afterSetupPath(picked));
 }

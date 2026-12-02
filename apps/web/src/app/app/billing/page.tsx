@@ -37,7 +37,7 @@ const STATUS = {
   rejected: { label: "Not found", icon: X, tone: "text-hot" },
 } as const;
 
-export default async function BillingPage() {
+export default async function BillingPage({ searchParams }: PageProps<"/app/billing">) {
   const lang = await appLang();
   const say = sayIn(lang);
   const biz = await requireBusiness();
@@ -77,6 +77,9 @@ export default async function BillingPage() {
   const gcashNumber = process.env.GCASH_NUMBER ?? "";
   const gcashName = process.env.GCASH_NAME ?? "";
   const paid = (plans ?? []).filter((p) => p.code !== FREE_PLAN);
+  // A plan picked before signing up (or on the Choose a plan page) is chosen in the form below.
+  const wanted = (await searchParams).plan;
+  const picked = typeof wanted === "string" && wanted !== plan.code ? paid.find((p) => p.code === wanted) : undefined;
 
   return (
     <>
@@ -194,7 +197,17 @@ export default async function BillingPage() {
       </div>
 
       {paid.length ? (
-        <Panel icon3d="rocket" title={plan.code === FREE_PLAN ? "Upgrade" : "Renew or change your plan"} className="mt-6">
+        <Panel icon3d="rocket" title={plan.code === FREE_PLAN ? "Upgrade" : "Renew or change your plan"} className="mt-6 scroll-mt-24" id="plans">
+          {picked && canPay && !pending ? (
+            <div className="mb-4">
+              <Alert tone="info">
+                {say(
+                  `You picked ${picked.name}. Pay by GCash below to start it. You're on ${plan.name} until we confirm the payment.`,
+                  `${picked.name} ang pinili mo. Magbayad via GCash sa ibaba para masimulan ito. Nasa ${plan.name} ka hangga't hindi pa namin na-confirm ang bayad.`,
+                )}
+              </Alert>
+            </div>
+          ) : null}
           <p className="mt-1 mb-5 text-sm text-muted">
             {plan.code === FREE_PLAN
               ? say("Pay by GCash. Your plan starts when we confirm the payment.", "Magbayad via GCash. Magsisimula ang plan mo kapag na-confirm na namin ang bayad.")
@@ -210,7 +223,7 @@ export default async function BillingPage() {
           ) : (
             <GcashPayForm
               plans={paid.map((x) => ({ code: x.code as string, name: x.name as string, priceMinor: x.price_minor as number }))}
-              defaultCode={plan.code === FREE_PLAN ? undefined : plan.code}
+              defaultCode={(picked?.code as string | undefined) ?? (plan.code === FREE_PLAN ? undefined : plan.code)}
               current={{ code: plan.code, periodEnd: plan.periodEnd }}
               gcash={gcashNumber && gcashName ? { number: gcashNumber, name: gcashName } : null}
             />

@@ -2,8 +2,9 @@
 
 import { useSay } from "@/components/lang";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { ArrowDown, Check, Copy, Ellipsis, EllipsisVertical, MonitorDown, Share, X } from "lucide-react";
+import { ArrowDown, ArrowRight, Check, Copy, Ellipsis, EllipsisVertical, MonitorDown, Share, X } from "lucide-react";
 import { Icon3d } from "@/components/icon-3d";
 import { buttonClass, cx } from "@/components/ui";
 import { chromeIntent, deviceFromKey, deviceKey, installDevice } from "@/lib/install-rules";
@@ -181,8 +182,9 @@ function CopyLink({ url }: { url: string }) {
  * browser. `initial` is the server's read of the device, so the right thing is
  * on screen from the first paint.
  */
-export function InstallHere({ initial, url }: { initial: string; url: string }) {
+export function InstallHere({ initial, url, next }: { initial: string; url: string; /** Where a visitor without an account goes after the install step: choosing a plan. Left out for someone signed in. */ next?: string }) {
   const say = useSay();
+  const router = useRouter();
   const { where, canPrompt, install } = useInstall();
   const key = useSyncExternalStore(
     noSubscribe,
@@ -199,6 +201,12 @@ export function InstallHere({ initial, url }: { initial: string; url: string }) 
 
   const box = "rounded-2xl bg-white/12 p-4 text-[15px] leading-relaxed ring-1 ring-white/15";
   const strong = "font-bold text-white";
+  // Where the browser can't install from a button, the next step is a button of its own.
+  const onward = next ? (
+    <Link href={next} className={buttonClass("inverse", "min-h-12 px-6 text-[15px]")}>
+      {say("Next: Choose Your Plan", "Sunod: Pumili ng Plan")} <ArrowRight className="size-4" aria-hidden />
+    </Link>
+  ) : null;
 
   if (where === "installed") {
     return <p className="rounded-full bg-white/15 px-4 py-2.5 text-sm font-semibold">{say("You're using the installed app. It updates by itself.", "Installed app na ang gamit mo. Kusa itong nag-a-update.")}</p>;
@@ -219,9 +227,11 @@ export function InstallHere({ initial, url }: { initial: string; url: string }) 
     const phone = /Android/.test(typeof navigator === "undefined" ? "" : navigator.userAgent);
     async function tap() {
       const outcome = await install();
-      if (outcome === "accepted") setState("installing");
       // No prompt from the browser yet (it offers one after a short while on the site): show the one manual step.
-      else if (outcome === "unavailable") setState("nudge");
+      if (outcome === "unavailable") return setState("nudge");
+      // The browser's install box has closed. A visitor without an account goes on to choose a plan.
+      if (next) return router.push(outcome === "accepted" ? `${next}?installed=1` : next);
+      if (outcome === "accepted") setState("installing");
     }
     return (
       <div className="space-y-3">
@@ -245,8 +255,13 @@ export function InstallHere({ initial, url }: { initial: string; url: string }) 
             )}
           </p>
         ) : (
-          <p className="text-sm text-white/75">{say("One tap, about 10 seconds. No app store needed.", "Isang tap, mga 10 segundo. Hindi kailangan ng app store.")}</p>
+          <p className="text-sm text-white/75">
+            {next
+              ? say("One tap, about 10 seconds. Then you choose your plan.", "Isang tap, mga 10 segundo. Tapos pipili ka ng plan.")
+              : say("One tap, about 10 seconds. No app store needed.", "Isang tap, mga 10 segundo. Hindi kailangan ng app store.")}
+          </p>
         )}
+        {state === "nudge" ? onward : null}
       </div>
     );
   }
@@ -286,6 +301,7 @@ export function InstallHere({ initial, url }: { initial: string; url: string }) 
             </>
           )}
         </p>
+        {onward ? <div className="mt-3">{onward}</div> : null}
         {/* On an iPhone in Safari, an arrow bobs just above the browser's bar, over the button to tap:
             the ··· at the right on Safari 26 and later, Share in the middle before that. */}
         {device.ios === "safari26" || device.ios === "safari" ? (
@@ -321,6 +337,7 @@ export function InstallHere({ initial, url }: { initial: string; url: string }) 
           ) : null}
           <CopyLink url={url} />
         </div>
+        {onward}
       </div>
     );
   }
@@ -340,27 +357,36 @@ export function InstallHere({ initial, url }: { initial: string; url: string }) 
             <Step n={2}>{say("In Safari, follow the two taps shown there.", "Sa Safari, sundan ang dalawang tap na ipapakita doon.")}</Step>
           </ol>
         </div>
-        <CopyLink url={url} />
+        <div className="flex flex-wrap gap-2">
+          <CopyLink url={url} />
+          {onward}
+        </div>
       </div>
     );
   }
 
   if (device.way === "mac-safari") {
     return (
+      <div className="space-y-3">
       <p className={box}>
         {say("In Safari, click", "Sa Safari, i-click ang")} <b className={strong}>Share</b> <Share className={stepIcon} aria-hidden />{" "}
         {say("in the toolbar, then", "sa toolbar, tapos")} <b className={strong}>Add to Dock</b>.{" "}
         {say("MyHomeSeller then opens in its own window.", "Magbubukas na ang MyHomeSeller sa sarili nitong window.")}
       </p>
+      {onward}
+      </div>
     );
   }
 
   if (device.way === "firefox-android") {
     return (
+      <div className="space-y-3">
       <p className={box}>
         {say("In Firefox, tap the menu", "Sa Firefox, i-tap ang menu")} <EllipsisVertical className={`${stepIcon} -mx-0.5`} aria-hidden />
         {say(", then", ", tapos")} <b className={strong}>Install</b> {say("or", "o")} <b className={strong}>Add app to Home screen</b>.
       </p>
+      {onward}
+      </div>
     );
   }
 
@@ -372,7 +398,10 @@ export function InstallHere({ initial, url }: { initial: string; url: string }) 
           "Hindi nakakapag-install ng apps ang browser na ito. Buksan ang page na ito sa Chrome o Edge, o i-scan ang code sa ibaba para ma-install sa phone mo.",
         )}
       </p>
-      <CopyLink url={url} />
+      <div className="flex flex-wrap gap-2">
+        <CopyLink url={url} />
+        {onward}
+      </div>
     </div>
   );
 }
