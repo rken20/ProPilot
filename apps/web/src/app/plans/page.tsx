@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Check } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { SiteLangToggle } from "@/components/site-lang-toggle";
-import { Alert, buttonClass, cx } from "@/components/ui";
+import { buttonClass, cx } from "@/components/ui";
 import { getUser } from "@/lib/auth";
 import { sayIn } from "@/lib/lang";
 import { siteLang } from "@/lib/lang-server";
@@ -17,15 +17,15 @@ export const metadata: Metadata = {
 };
 
 /**
- * Step two of getting the app: pick a plan, then create an account. Public.
+ * Where the installed app opens for someone with no account yet, and step two
+ * of getting started: pick a plan, then create an account. Public.
  * Picking a plan charges nothing; a paid plan is paid by GCash from Billing
  * after the account exists.
  */
-export default async function PlansPage({ searchParams }: PageProps<"/plans">) {
+export default async function PlansPage() {
   const lang = await siteLang();
   const say = sayIn(lang);
-  const [params, user] = await Promise.all([searchParams, getUser().catch(() => null)]);
-  const installing = params.installed === "1";
+  const user = await getUser().catch(() => null);
   const steps = [say("Get the app", "Kunin ang app"), say("Choose your plan", "Pumili ng plan"), say("Create your account", "Gumawa ng account")];
 
   return (
@@ -59,17 +59,6 @@ export default async function PlansPage({ searchParams }: PageProps<"/plans">) {
           </ol>
         )}
 
-        {installing ? (
-          <div className="mb-6">
-            <Alert tone="success">
-              {say(
-                "MyHomeSeller is installing on this device. You'll find it with your other apps in a moment. While it does, choose your plan.",
-                "Ini-install na ang MyHomeSeller sa device na ito. Maya-maya, makikita mo na ito kasama ng ibang apps mo. Habang naghihintay, pumili ng plan.",
-              )}
-            </Alert>
-          </div>
-        ) : null}
-
         <div className="max-w-2xl">
           <h1 className="text-[2rem] leading-[1.1] font-extrabold tracking-tight text-balance sm:text-[2.6rem]">Choose Your Plan</h1>
           <p className="mt-3 text-lg text-muted">
@@ -80,6 +69,14 @@ export default async function PlansPage({ searchParams }: PageProps<"/plans">) {
                   "Pumili ng isa, tapos gumawa ng account. Walang sisingilin dito: babayaran via GCash ang paid plan pagkatapos mong mag-sign up, at magsisimula ito kapag na-confirm na namin ang bayad.",
                 )}
           </p>
+          {user ? null : (
+            <p className="mt-3 text-[15px] text-ink">
+              {say("Already have an account?", "May account ka na?")}{" "}
+              <Link href="/login?next=/app" className="font-bold text-grape-700 underline underline-offset-2">
+                {say("Log in", "Mag-log in")}
+              </Link>
+            </p>
+          )}
         </div>
 
         <PlanCards say={say} choose={choosePlan} className="mt-8" />

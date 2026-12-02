@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { KNOWN_COOKIE, signedOutEntry } from "@/lib/app-entry";
 
 // /privacy and the data deletion callback must be reachable without signing in (Meta checks them).
 // /l/<id> is a listing's public page, for anyone with the link.
@@ -45,12 +46,23 @@ export async function proxy(request: NextRequest) {
 
   const path = request.nextUrl.pathname;
   const isPublic = PUBLIC_PATHS.some((p) => path === p || (p !== "/" && path.startsWith(`${p}/`)));
+  const known = request.cookies.has(KNOWN_COOKIE);
   if (!user && !isPublic) {
+    // Opening the installed app for the first time on this device, with no account yet: start at Choose a plan.
+    if (signedOutEntry(path, request.nextUrl.searchParams.get("from"), known) === "/plans") {
+      const plans = request.nextUrl.clone();
+      plans.pathname = "/plans";
+      plans.search = "";
+      return NextResponse.redirect(plans);
+    }
     const login = request.nextUrl.clone();
     login.pathname = "/login";
+    login.searchParams.delete("from");
     login.searchParams.set("next", path);
     return NextResponse.redirect(login);
   }
+  // Remember that someone has signed in on this device, so the installed app opens on sign-in next time.
+  if (user && !known) response.cookies.set(KNOWN_COOKIE, "1", { httpOnly: true, sameSite: "lax", secure: true, path: "/", maxAge: 365 * 24 * 3600 });
   return response;
 }
 

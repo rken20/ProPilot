@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { APP_START } from "@/lib/app-entry";
 
 /**
  * Lets a phone install MyHomeSeller from the browser ("Add to Home screen"):
@@ -11,7 +12,8 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "MyHomeSeller",
     description: "The AI sales assistant for property owners and agents.",
     lang: "en-PH",
-    start_url: "/app",
+    // Marked, so opening the installed app signed out can start a first-timer at Choose a plan.
+    start_url: APP_START,
     scope: "/",
     display: "standalone",
     orientation: "portrait",

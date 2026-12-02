@@ -11,7 +11,7 @@ import { InstallHere } from "@/components/install-app";
 import { Logo } from "@/components/logo";
 import { SiteLangToggle } from "@/components/site-lang-toggle";
 import { buttonClass, cx } from "@/components/ui";
-import { getOrigin, getUser } from "@/lib/auth";
+import { getOrigin } from "@/lib/auth";
 import { deviceKey, installDevice } from "@/lib/install-rules";
 import { qrPath } from "@/lib/qr";
 
@@ -30,10 +30,6 @@ export default async function GetAppPage() {
   const url = `${await getOrigin()}/get-app`;
   const qr = qrPath(url);
   // The server's read of the device, so the right way to install is there from the first paint.
-  // Someone without an account goes on to choose a plan and sign up; someone signed in just installs.
-  const signedIn = await getUser()
-    .then(Boolean)
-    .catch(() => false);
   const device = deviceKey(installDevice((await headers()).get("user-agent") ?? ""));
   return (
     <div className="min-h-svh">
@@ -57,7 +53,7 @@ export default async function GetAppPage() {
                 {say("It gets its own icon, opens full screen and updates by itself. No app store needed.", "May sarili itong icon, full screen kapag binuksan, at kusang nag-a-update. Hindi kailangan ng app store.")}
               </p>
               <div className="mt-6">
-                <InstallHere initial={device} url={url} next={signedIn ? undefined : "/plans"} />
+                <InstallHere initial={device} url={url} />
               </div>
             </div>
             {/* A phone showing the real dashboard (with a sample business). It runs off the bottom of the panel, which crops it. */}

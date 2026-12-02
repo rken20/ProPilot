@@ -9,7 +9,7 @@ describe("install manifest", () => {
   const m = manifest();
 
   it("opens the installed app full screen on the dashboard", () => {
-    expect(m.start_url).toBe("/app");
+    expect(m.start_url).toBe("/app?from=installed");
     expect(m.display).toBe("standalone");
   });
 
