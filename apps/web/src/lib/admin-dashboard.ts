@@ -80,6 +80,7 @@ export type Dashboard = {
   attention: {
     pending_payments: number;
     open_reports: number;
+    pending_verifications: number;
     unverified_selling: number;
     failed_posts_7d: number;
     failed_boosts_7d: number;

@@ -7,6 +7,7 @@ import { validUntil } from "@/lib/admin-accounts";
 import { str } from "@/lib/form";
 import { AVATAR_BUCKET, MEDIA_BUCKET } from "@/lib/media";
 import { requireSuperAdmin } from "@/lib/superadmin";
+import { VERIFY_BUCKET, verificationPaths } from "@/lib/verification";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PLANS = ["free", "basic", "pro", "agency"];
@@ -153,6 +154,7 @@ export async function deleteAccount(userId: string, form: FormData) {
 
   // Read what to remove from storage before the records that name the files are gone.
   let files: string[] = [];
+  let docs: string[] = [];
   let avatar: string | null = null;
   try {
     const { data: doomed, error } = await admin.rpc(
@@ -160,12 +162,11 @@ export async function deleteAccount(userId: string, form: FormData) {
       { p_user: userId, p_by: user.id },
     );
     if (error) throw new Error(error.message);
-    files = await mediaFiles(
-      admin,
-      ((doomed ?? []) as Array<{ business_id: string }>).map(
-        (d) => d.business_id,
-      ),
+    const doomedIds = ((doomed ?? []) as Array<{ business_id: string }>).map(
+      (d) => d.business_id,
     );
+    files = await mediaFiles(admin, doomedIds);
+    docs = await verificationPaths(admin, doomedIds);
     avatar =
       ((
         await admin
@@ -198,6 +199,7 @@ export async function deleteAccount(userId: string, form: FormData) {
 
   const filesGone =
     (await removeFiles(admin, MEDIA_BUCKET, files)) &&
+    (await removeFiles(admin, VERIFY_BUCKET, docs)) &&
     (avatar ? await removeFiles(admin, AVATAR_BUCKET, [avatar]) : true);
   const { error: authError } = await admin.auth.admin.deleteUser(userId);
   revalidatePath("/l/[id]", "page");

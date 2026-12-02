@@ -70,6 +70,11 @@ export default function PrivacyPage() {
                 We use these only to find and confirm the payment.
               </li>
               <li>
+                For sellers who ask to be verified: the documents they upload (a government ID and proof of ownership, a PRC
+                ID, or a DHSUD License to Sell and SEC or DTI registration), and for agents the name of their broker. Only
+                MyHomeSeller&apos;s admin can open them, through links that work for one minute, and each opening is logged.
+              </li>
+              <li>
                 For businesses: a list of leads, the people they&apos;re selling to, built from inquiries and chats with
                 them or added by the team, with notes, stage, an AI lead score and which listings they may fit.
               </li>
@@ -103,6 +108,10 @@ export default function PrivacyPage() {
                 shared, to suggest which listings may fit them, and to suggest next steps. Scores and matches are only
                 suggestions, are never based on personal traits, and are never shown to the people they&apos;re about. Nothing is sent to anyone until a person on the team approves it.
               </li>
+              <li>
+                To check that a seller is who they say they are, and show a Verified seller mark on their listings if so.
+                Verification documents are used for nothing else and are never shown to buyers.
+              </li>
               <li>To keep the service secure, for example limiting how often a feature can be used.</li>
             </ul>
             <p className="mt-3">We don&apos;t sell personal data and we don&apos;t use it for advertising.</p>
@@ -134,6 +143,11 @@ export default function PrivacyPage() {
               </li>
               <li>Leads that never got past the early stages, or were marked lost: deleted after 12 months with no activity.</li>
               <li>Google and Facebook tokens: until you disconnect, or remove MyHomeSeller in your Google or Facebook settings.</li>
+              <li>
+                Verification documents: deleted as soon as MyHomeSeller decides, or after 30 days if nobody has, or at once
+                if the seller takes the request back. We keep only the decision, a short note of what was checked (never ID
+                or title numbers) and, if not approved, the reason given to the seller.
+              </li>
             </ul>
           </Section>
 

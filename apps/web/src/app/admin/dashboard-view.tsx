@@ -217,6 +217,7 @@ function Attention({ a }: { a: Dashboard["attention"] }) {
   const items: { n: number; text: string; href?: string }[] = [
     { n: a.pending_payments, text: plural(a.pending_payments, "GCash payment") + " to check", href: "/admin/payments" },
     { n: a.open_reports, text: plural(a.open_reports, "listing report") + " open", href: "/admin/reports" },
+    { n: a.pending_verifications, text: plural(a.pending_verifications, "seller") + " waiting to be verified", href: "/admin/verification" },
     { n: a.unverified_selling, text: plural(a.unverified_selling, "unverified seller") + " with public listings", href: "/admin/accounts" },
     { n: a.failed_posts_7d, text: plural(a.failed_posts_7d, "Facebook post") + " failed this week" },
     { n: a.failed_boosts_7d, text: plural(a.failed_boosts_7d, "boost") + " failed this week" },

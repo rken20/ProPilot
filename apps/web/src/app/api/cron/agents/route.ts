@@ -6,6 +6,7 @@ import { sendUsageEmails } from "@/lib/usage";
 import { sendMatchEmails } from "@/lib/match-alerts";
 import { clearOldVideoUploads } from "@/lib/video-ad/uploads";
 import { refreshAllBoosts } from "@/lib/boosts";
+import { clearStaleVerifications } from "@/lib/verification";
 
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
@@ -34,6 +35,7 @@ export async function GET(request: NextRequest) {
   const videoUploadsCleared = await clearOldVideoUploads(admin).catch(() => 0);
   // Boosts: the latest spend and chats from Meta, and ended ones marked finished.
   const boostsRefreshed = await refreshAllBoosts(admin).catch(() => 0);
+  const verifications = await clearStaleVerifications(admin).catch(() => ({ abandoned: 0, expired: 0, cleared: 0 }));
   const result = await runScheduledAgents(admin);
-  return NextResponse.json({ ...result, usageEmails, matchEmails: matches.emails, planGrants: typeof grantsUsed === "number" ? grantsUsed : 0, videoUploadsCleared, boostsRefreshed });
+  return NextResponse.json({ ...result, usageEmails, matchEmails: matches.emails, planGrants: typeof grantsUsed === "number" ? grantsUsed : 0, videoUploadsCleared, boostsRefreshed, verifications });
 }

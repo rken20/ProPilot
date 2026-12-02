@@ -41,7 +41,7 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
     businessLang(current.businessId),
   ]);
   const fullName = profile?.full_name || String(user?.user_metadata?.full_name ?? "") || (user?.email ?? "");
-  const paymentsWaiting = superAdmin ? await pendingPayments() : 0;
+  const [paymentsWaiting, verificationsWaiting] = superAdmin ? await Promise.all([pendingPayments(), pendingVerifications()]) : [0, 0];
 
   // Pages that share a sidebar item are reached through tabs at the top of the page.
   const homeTabs: SectionTab[] = [
@@ -63,12 +63,14 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
       ? [{ href: "/app/integrations", label: "Integrations" }]
       : []),
     ...(can(current.role, "billing.view") ? [{ href: "/app/billing", label: "Billing" }] : []),
+    ...(can(current.role, "business.update") ? [{ href: "/app/verification", label: "Get verified" }] : []),
     // MyHomeSeller staff only: GCash payments waiting for a check.
     ...(superAdmin
       ? [
           { href: "/admin", label: "Admin dashboard" },
           { href: "/admin/payments", label: "Payments to check", count: paymentsWaiting },
           { href: "/admin/accounts", label: "Accounts" },
+          { href: "/admin/verification", label: "Sellers to verify", count: verificationsWaiting },
         ]
       : []),
   ];
@@ -79,7 +81,7 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
     ...(sales ? [{ href: "/app/pipeline", label: "Leads", icon: "pipeline" as const, count: waiting, match: ["/app/leads", "/app/agents", "/app/follow-ups"] }] : []),
     ...(can(current.role, "conversation.reply") ? [{ href: "/app/inbox", label: "Messages", icon: "inbox" as const }] : []),
     ...(settingsTabs.length
-      ? [{ href: settingsTabs[0]!.href, label: "Settings", icon: "settings" as const, count: paymentsWaiting, match: settingsTabs.map((t) => t.href) }]
+      ? [{ href: settingsTabs[0]!.href, label: "Settings", icon: "settings" as const, count: paymentsWaiting + verificationsWaiting, match: settingsTabs.map((t) => t.href) }]
       : []),
   ];
 
@@ -98,5 +100,12 @@ async function pendingPayments(): Promise<number> {
   const admin = createAdminClient();
   if (!admin) return 0;
   const { count } = await admin.from("payments").select("id", { count: "exact", head: true }).eq("status", "pending");
+  return count ?? 0;
+}
+
+async function pendingVerifications(): Promise<number> {
+  const admin = createAdminClient();
+  if (!admin) return 0;
+  const { count } = await admin.from("verification_requests").select("id", { count: "exact", head: true }).eq("status", "pending");
   return count ?? 0;
 }

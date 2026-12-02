@@ -2,7 +2,8 @@
 -- in one read. It only reads; it changes nothing and stores nothing new.
 --
 -- Like the other admin functions it runs only on the server, for a super admin
--- (admin_check). Days and months are Manila days and months.
+-- (admin_check). Days and months are Manila days and months. It comes after
+-- 20261202010000 so it can count verification requests waiting for a review.
 
 create or replace function public.admin_dashboard(p_by uuid)
 returns jsonb
@@ -136,6 +137,7 @@ begin
     'attention', jsonb_build_object(
       'pending_payments', (select count(*) from public.payments where status = 'pending'),
       'open_reports', (select count(*) from public.listing_reports where status = 'open'),
+      'pending_verifications', (select count(*) from public.verification_requests where status = 'pending'),
       'unverified_selling', (select count(*) from public.businesses b
         where not exists (select 1 from public.seller_verifications v where v.business_id = b.id)
           and exists (select 1 from public.properties pr where pr.business_id = b.id and pr.is_public and pr.status in ('available', 'reserved'))),
