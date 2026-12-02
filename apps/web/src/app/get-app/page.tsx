@@ -2,8 +2,9 @@ import { sayIn } from "@/lib/lang";
 import { LangProvider } from "@/components/lang";
 import { siteLang } from "@/lib/lang-server";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
-import { EllipsisVertical, MonitorDown, Share } from "lucide-react";
+import { ChevronDown, EllipsisVertical, MonitorDown, Share } from "lucide-react";
 import type { ReactNode } from "react";
 import { Icon3d, type Icon3dName } from "@/components/icon-3d";
 import { InstallHere } from "@/components/install-app";
@@ -11,11 +12,12 @@ import { Logo } from "@/components/logo";
 import { SiteLangToggle } from "@/components/site-lang-toggle";
 import { buttonClass, cx } from "@/components/ui";
 import { getOrigin } from "@/lib/auth";
+import { deviceKey, installDevice } from "@/lib/install-rules";
 import { qrPath } from "@/lib/qr";
 
 export const metadata: Metadata = {
   title: "Get the app · MyHomeSeller",
-  description: "Install MyHomeSeller on your phone or computer. No app store needed.",
+  description: "Install MyHomeSeller on your phone or computer in one tap. No app store needed.",
   alternates: { canonical: "/get-app" },
 };
 
@@ -27,6 +29,8 @@ export default async function GetAppPage() {
   const say = sayIn(lang);
   const url = `${await getOrigin()}/get-app`;
   const qr = qrPath(url);
+  // The server's read of the device, so the right way to install is there from the first paint.
+  const device = deviceKey(installDevice((await headers()).get("user-agent") ?? ""));
   return (
     <div className="min-h-svh">
       <header className="mx-auto flex max-w-5xl items-center justify-between px-5 py-5 sm:px-8">
@@ -46,17 +50,34 @@ export default async function GetAppPage() {
             <div className="max-w-xl">
               <h1 className="text-[2rem] leading-[1.1] font-extrabold tracking-tight text-balance sm:text-[2.6rem]">Get the MyHomeSeller app</h1>
               <p className="mt-3 text-[15px] text-white/80">
-                {say("Install it on your phone or computer straight from the browser. It gets its own icon, opens full screen and updates by itself. No app store needed.", "I-install ito sa phone o computer mo mula mismo sa browser. May sarili itong icon, full screen kapag binuksan, at kusang nag-a-update. Hindi kailangan ng app store.")}
+                {say("It gets its own icon, opens full screen and updates by itself. No app store needed.", "May sarili itong icon, full screen kapag binuksan, at kusang nag-a-update. Hindi kailangan ng app store.")}
               </p>
               <div className="mt-6">
-                <InstallHere />
+                <InstallHere initial={device} url={url} />
               </div>
             </div>
             <Icon3d name="phone" size={128} className="max-sm:hidden" />
           </div>
         </section>
 
-        <div className="mt-8 grid gap-5 md:grid-cols-3">
+        {/* Reading this on a computer: the quickest way to get this page onto the phone. */}
+        <section className="mt-5 flex items-center gap-6 rounded-[1.5rem] border border-line bg-white p-6 shadow-[var(--shadow-card)] max-md:hidden">
+          <svg viewBox={`0 0 ${qr.size} ${qr.size}`} className="size-36 shrink-0 rounded-xl bg-[#fff]" role="img" aria-label="QR code that opens this page">
+            <path d={qr.path} fill="#0f1b3d" />
+          </svg>
+          <div className="min-w-0">
+            <h2 className="text-lg font-bold">{say("Want it on your phone? Scan this", "Gusto mo sa phone mo? I-scan ito")}</h2>
+            <p className="mt-1 text-sm text-muted">{say("Point your phone's camera at the code and tap the link. The page shows the install button for your phone.", "Itutok ang camera ng phone mo sa code at i-tap ang link. Ipapakita ng page ang install button para sa phone mo.")}</p>
+            <p className="mt-3 truncate font-mono text-sm text-ink">{url}</p>
+          </div>
+        </section>
+
+        <details className="group mt-5 rounded-[1.5rem] border border-line bg-white shadow-[var(--shadow-card)]">
+          <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-6 py-4 font-bold text-ink [&::-webkit-details-marker]:hidden">
+            {say("Installing on another device? See the steps", "Sa ibang device mag-i-install? Tingnan ang steps")}
+            <ChevronDown className="size-5 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden />
+          </summary>
+        <div className="grid gap-5 px-6 pb-6 md:grid-cols-3">
           <Device icon="phone" tile="bg-tile-mint" name="Android">
             <li>{say("Open this page in Chrome.", "Buksan ang page na ito sa Chrome.")}</li>
             <li>
@@ -89,17 +110,7 @@ export default async function GetAppPage() {
           </Device>
         </div>
 
-        {/* Reading this on a computer: the quickest way to get this page onto the phone. */}
-        <section className="mt-5 flex items-center gap-6 rounded-[1.5rem] border border-line bg-white p-6 shadow-[var(--shadow-card)] max-md:hidden">
-          <svg viewBox={`0 0 ${qr.size} ${qr.size}`} className="size-36 shrink-0 rounded-xl bg-[#fff]" role="img" aria-label="QR code that opens this page">
-            <path d={qr.path} fill="#0f1b3d" />
-          </svg>
-          <div className="min-w-0">
-            <h2 className="text-lg font-bold">{say("On a computer? Scan to open this page on your phone", "Nasa computer ka? I-scan para mabuksan ang page na ito sa phone mo")}</h2>
-            <p className="mt-1 text-sm text-muted">{say("Point your phone's camera at the code, tap the link, then follow the steps for your phone.", "Itutok ang camera ng phone mo sa code, i-tap ang link, tapos sundan ang steps para sa phone mo.")}</p>
-            <p className="mt-3 truncate font-mono text-sm text-ink">{url}</p>
-          </div>
-        </section>
+        </details>
 
         <div className="mt-8 flex justify-center">
           <SiteLangToggle lang={lang} />

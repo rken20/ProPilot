@@ -3,9 +3,10 @@
 import { useSay } from "@/components/lang";
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { EllipsisVertical, Share, X } from "lucide-react";
+import { Check, Copy, EllipsisVertical, MonitorDown, Share, X } from "lucide-react";
 import { Icon3d } from "@/components/icon-3d";
 import { buttonClass, cx } from "@/components/ui";
+import { chromeIntent, deviceFromKey, deviceKey, installDevice } from "@/lib/install-rules";
 
 /** Chrome's "this site can be installed" event. The root layout keeps it on window until it's needed. */
 type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
@@ -46,16 +47,19 @@ function useInstall() {
     return () => window.removeEventListener("pp-install", read);
   }, []);
 
-  async function install() {
-    if (!event) return;
+  /** Opens the browser's own install prompt. "unavailable" when the browser hasn't offered one (yet). */
+  async function install(): Promise<"accepted" | "dismissed" | "unavailable"> {
+    if (!event) return "unavailable";
+    let outcome: "accepted" | "dismissed" = "dismissed";
     try {
       await event.prompt();
-      await event.userChoice;
+      outcome = (await event.userChoice).outcome;
     } catch {
       // The browser already showed its own prompt; the written steps still work.
     }
     (window as InstallWindow).__ppInstall = null;
     setEvent(null);
+    return outcome;
   }
   return { where, canPrompt: event !== null, install };
 }
@@ -138,21 +142,206 @@ export function InstallBanner() {
   );
 }
 
-/** The install button on the Get the app page (on the grape panel). */
-export function InstallHere() {
+const noSubscribe = () => () => {};
+
+/** One step of written help on the grape panel, with its number. */
+function Step({ n, children }: { n: number; children: React.ReactNode }) {
+  return (
+    <li className="flex items-start gap-3">
+      <span className="grid size-7 shrink-0 place-items-center rounded-full bg-white text-sm font-extrabold text-[#0c2563]">{n}</span>
+      <span className="pt-0.5">{children}</span>
+    </li>
+  );
+}
+const stepIcon = "mx-0.5 inline size-[1.1em] align-[-3px]";
+
+function CopyLink({ url }: { url: string }) {
+  const say = useSay();
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+    } catch {
+      // No clipboard here: the address is on the page to copy by hand.
+    }
+  }
+  return (
+    <button type="button" onClick={copy} className={buttonClass("inverse", "min-h-11")}>
+      {copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
+      {copied ? say("Link copied", "Na-copy na ang link") : say("Copy link", "I-copy ang link")}
+    </button>
+  );
+}
+
+/**
+ * The install panel on the Get the app page (on the grape panel). It shows only
+ * what works on this device: one button where the browser can install from a
+ * button, the two taps an iPhone needs, or a way out of an app's built-in
+ * browser. `initial` is the server's read of the device, so the right thing is
+ * on screen from the first paint.
+ */
+export function InstallHere({ initial, url }: { initial: string; url: string }) {
   const say = useSay();
   const { where, canPrompt, install } = useInstall();
+  const key = useSyncExternalStore(
+    noSubscribe,
+    () => deviceKey(installDevice(navigator.userAgent, navigator.maxTouchPoints)),
+    () => initial,
+  );
+  const device = deviceFromKey(key);
+  const [state, setState] = useState<"idle" | "nudge" | "installing">("idle");
+  useEffect(() => {
+    const done = () => setState("installing");
+    window.addEventListener("appinstalled", done);
+    return () => window.removeEventListener("appinstalled", done);
+  }, []);
+
+  const box = "rounded-2xl bg-white/12 p-4 text-[15px] leading-relaxed ring-1 ring-white/15";
+  const strong = "font-bold text-white";
+
   if (where === "installed") {
     return <p className="rounded-full bg-white/15 px-4 py-2.5 text-sm font-semibold">{say("You're using the installed app. It updates by itself.", "Installed app na ang gamit mo. Kusa itong nag-a-update.")}</p>;
   }
-  if (canPrompt) {
+
+  if (state === "installing") {
     return (
-      <button type="button" onClick={install} className={buttonClass("inverse", "min-h-12 px-7 text-[15px]")}>
-        Install on this device
-      </button>
+      <div className={box} role="status">
+        <p className={strong}>{say("Installing MyHomeSeller…", "Ini-install ang MyHomeSeller…")}</p>
+        <p className="mt-1 text-white/80">
+          {say("In a moment you'll find it with your other apps. Open it from there next time.", "Maya-maya, makikita mo na ito kasama ng ibang apps mo. Doon mo na ito buksan sa susunod.")}
+        </p>
+      </div>
     );
   }
-  return <p className="text-sm text-white/75">{say("Follow the steps for your device below. It takes about 10 seconds.", "Sundan ang steps para sa device mo sa baba. Mga 10 segundo lang ito.")}</p>;
+
+  if (device.way === "prompt") {
+    const phone = /Android/.test(typeof navigator === "undefined" ? "" : navigator.userAgent);
+    async function tap() {
+      const outcome = await install();
+      if (outcome === "accepted") setState("installing");
+      // No prompt from the browser yet (it offers one after a short while on the site): show the one manual step.
+      else if (outcome === "unavailable") setState("nudge");
+    }
+    return (
+      <div className="space-y-3">
+        <button type="button" onClick={tap} className={buttonClass("inverse", "min-h-12 px-7 text-[15px]")}>
+          <MonitorDown className="size-5" aria-hidden />
+          {say("Install MyHomeSeller", "I-install ang MyHomeSeller")}
+        </button>
+        {state === "nudge" && !canPrompt ? (
+          <p className={box} role="status">
+            {phone ? (
+              <>
+                {say("One more tap: open the browser menu", "Isa pang tap: buksan ang menu ng browser")} <EllipsisVertical className={`${stepIcon} -mx-0.5`} aria-hidden />{" "}
+                {say("at the top right, then choose", "sa kanang itaas, tapos piliin ang")} <b className={strong}>Install app</b> {say("or", "o")}{" "}
+                <b className={strong}>Add to Home screen</b>.
+              </>
+            ) : (
+              <>
+                {say("One more click: press the install icon", "Isa pang click: pindutin ang install icon")} <MonitorDown className={stepIcon} aria-hidden />{" "}
+                {say("at the end of the address bar, then", "sa dulo ng address bar, tapos")} <b className={strong}>Install</b>.
+              </>
+            )}
+          </p>
+        ) : (
+          <p className="text-sm text-white/75">{say("One tap, about 10 seconds. No app store needed.", "Isang tap, mga 10 segundo. Hindi kailangan ng app store.")}</p>
+        )}
+      </div>
+    );
+  }
+
+  if (device.way === "ios") {
+    return (
+      <div className={box}>
+        <p className={strong}>{say("Two taps on your iPhone or iPad:", "Dalawang tap sa iPhone o iPad mo:")}</p>
+        <ol className="mt-3 space-y-2.5">
+          <Step n={1}>
+            {say("Tap", "I-tap ang")} <b className={strong}>Share</b> <Share className={stepIcon} aria-hidden />{" "}
+            {device.iosSafari ? say("at the bottom of the screen.", "sa ibaba ng screen.") : say("beside the address bar.", "sa tabi ng address bar.")}
+          </Step>
+          <Step n={2}>
+            {say("Scroll down and tap", "Mag-scroll pababa at i-tap ang")} <b className={strong}>Add to Home Screen</b>
+            {say(", then", ", tapos")} <b className={strong}>Add</b>.
+          </Step>
+        </ol>
+        <p className="mt-3 text-sm text-white/70">{say("Apple doesn't let a page do this for you, so it's these two taps.", "Hindi pinapayagan ng Apple na gawin ito ng page para sa iyo, kaya itong dalawang tap.")}</p>
+      </div>
+    );
+  }
+
+  if (device.way === "in-app-android") {
+    const intent = chromeIntent(url);
+    return (
+      <div className="space-y-3">
+        <p className={box}>
+          {say(
+            `You're inside ${device.inApp}'s own browser, which can't install apps. Open this page in Chrome, then tap Install there.`,
+            `Nasa sariling browser ka ng ${device.inApp}, na hindi nakakapag-install ng apps. Buksan ang page na ito sa Chrome, tapos i-tap ang Install doon.`,
+          )}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {intent ? (
+            <a href={intent} className={buttonClass("inverse", "min-h-12 px-7 text-[15px]")}>
+              {say("Open in Chrome", "Buksan sa Chrome")}
+            </a>
+          ) : null}
+          <CopyLink url={url} />
+        </div>
+      </div>
+    );
+  }
+
+  if (device.way === "in-app-ios") {
+    return (
+      <div className="space-y-3">
+        <div className={box}>
+          <p className={strong}>
+            {say(`You're inside ${device.inApp}'s own browser, which can't install apps.`, `Nasa sariling browser ka ng ${device.inApp}, na hindi nakakapag-install ng apps.`)}
+          </p>
+          <ol className="mt-3 space-y-2.5">
+            <Step n={1}>
+              {say("Tap the", "I-tap ang")} <b className={strong}>···</b> {say("or Share button, then", "o Share button, tapos")}{" "}
+              <b className={strong}>Open in Safari</b> ({say("or", "o")} <b className={strong}>Open in external browser</b>).
+            </Step>
+            <Step n={2}>{say("In Safari, follow the two taps shown there.", "Sa Safari, sundan ang dalawang tap na ipapakita doon.")}</Step>
+          </ol>
+        </div>
+        <CopyLink url={url} />
+      </div>
+    );
+  }
+
+  if (device.way === "mac-safari") {
+    return (
+      <p className={box}>
+        {say("In Safari, click", "Sa Safari, i-click ang")} <b className={strong}>Share</b> <Share className={stepIcon} aria-hidden />{" "}
+        {say("in the toolbar, then", "sa toolbar, tapos")} <b className={strong}>Add to Dock</b>.{" "}
+        {say("MyHomeSeller then opens in its own window.", "Magbubukas na ang MyHomeSeller sa sarili nitong window.")}
+      </p>
+    );
+  }
+
+  if (device.way === "firefox-android") {
+    return (
+      <p className={box}>
+        {say("In Firefox, tap the menu", "Sa Firefox, i-tap ang menu")} <EllipsisVertical className={`${stepIcon} -mx-0.5`} aria-hidden />
+        {say(", then", ", tapos")} <b className={strong}>Install</b> {say("or", "o")} <b className={strong}>Add app to Home screen</b>.
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      <p className={box}>
+        {say(
+          "This browser can't install apps. Open this page in Chrome or Edge, or scan the code below to install on your phone.",
+          "Hindi nakakapag-install ng apps ang browser na ito. Buksan ang page na ito sa Chrome o Edge, o i-scan ang code sa ibaba para ma-install sa phone mo.",
+        )}
+      </p>
+      <CopyLink url={url} />
+    </div>
+  );
 }
 
 /** The same help, always available on the Account page. */
