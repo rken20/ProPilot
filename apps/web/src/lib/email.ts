@@ -1,4 +1,5 @@
 import "server-only";
+import { usernameOf } from "./username-login";
 
 /**
  * Transactional email. Uses Resend when RESEND_API_KEY is set, otherwise SMTP
@@ -19,7 +20,8 @@ function fromAddress(): string {
 }
 
 export async function sendEmail(email: Email, fetchImpl: typeof fetch = fetch): Promise<SendResult> {
-  const to = [...new Set(email.to.filter((a) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a)))];
+  // Username accounts sit under a made-up address with no inbox: nothing is sent there.
+  const to = [...new Set(email.to.filter((a) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a) && !usernameOf(a)))];
   if (!to.length) return { sent: false, reason: "no recipients" };
   const provider = emailProvider();
   if (!provider) return { sent: false, reason: "email not configured" };

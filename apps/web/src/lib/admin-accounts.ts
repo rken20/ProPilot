@@ -140,12 +140,12 @@ export const ACCOUNT_NOTICES: Record<
   },
   "admin-email-mismatch": {
     tone: "error",
-    text: "The email you typed doesn't match the account, so they weren't made an admin.",
-    textTl: "Hindi tugma sa account ang email na tinype mo, kaya hindi sila ginawang admin.",
+    text: "The email or username you typed doesn't match the account, so they weren't made an admin.",
+    textTl: "Hindi tugma sa account ang email o username na tinype mo, kaya hindi sila ginawang admin.",
   },
   "email-mismatch": {
     tone: "error",
-    text: "The email you typed doesn't match the account, so nothing was deleted.",
+    text: "The email or username you typed doesn't match the account, so nothing was deleted.",
     textTl:
       "Hindi tugma sa account ang email na tinype mo, kaya walang na-delete.",
   },
@@ -166,6 +166,33 @@ export const ACCOUNT_NOTICES: Record<
     textTl:
       "Na-delete na ang account, pero may ilang photo file na hindi natanggal sa storage. Wala na itong link kahit saan.",
   },
+  "login-created": {
+    tone: "success",
+    text: "Sign-in created. They can log in at myhomeseller.ai/login with the username and the password you typed.",
+    textTl: "Nagawa na ang sign-in. Makaka-log in na sila sa myhomeseller.ai/login gamit ang username at ang password na tinype mo.",
+  },
+  "login-partial": {
+    tone: "error",
+    text: "The sign-in was created, but adding it to your business or making it an admin didn't finish. Find the account below and do that step there.",
+    textTl: "Nagawa na ang sign-in, pero hindi natapos ang pag-add sa business mo o ang paggawa nitong admin. Hanapin ang account sa ibaba at doon gawin.",
+  },
+  "login-name": { tone: "error", text: "Type the person's name (at least 2 letters).", textTl: "I-type ang pangalan ng tao (hindi bababa sa 2 letra)." },
+  "login-username": {
+    tone: "error",
+    text: "A username is 3 to 30 letters or numbers, with no spaces. Dots, dashes and underscores are fine in the middle.",
+    textTl: "3 hanggang 30 letra o numero ang username, walang space. Pwede ang tuldok, dash at underscore sa gitna.",
+  },
+  "login-password": { tone: "error", text: "The password needs at least 10 characters.", textTl: "Hindi bababa sa 10 characters dapat ang password." },
+  "login-mismatch": { tone: "error", text: "The two passwords don't match. Nothing was changed.", textTl: "Hindi magkapareho ang dalawang password. Walang nabago." },
+  "login-taken": { tone: "error", text: "That username is already taken. Pick another.", textTl: "May gumagamit na ng username na iyan. Pumili ng iba." },
+  "login-seats": {
+    tone: "error",
+    text: "That business has no team seat free on its plan, so the sign-in wasn't created. Untick the business, or free a seat first.",
+    textTl: "Wala nang bakanteng team seat ang business na iyan sa plan nito, kaya hindi nagawa ang sign-in. I-untick ang business, o magbakante muna ng seat.",
+  },
+  "login-failed": { tone: "error", text: "Couldn't create the sign-in. Nothing was changed. Try again.", textTl: "Hindi nagawa ang sign-in. Walang nabago. Subukan ulit." },
+  "password-set": { tone: "success", text: "New password set. Tell them the new one; the old one no longer works.", textTl: "Na-set na ang bagong password. Sabihin sa kanila ang bago; hindi na gagana ang luma." },
+  "password-failed": { tone: "error", text: "Couldn't set the password. Nothing was changed. Try again.", textTl: "Hindi na-set ang password. Walang nabago. Subukan ulit." },
   "admin-added": {
     tone: "success",
     text: "They're an app admin now, and we emailed them. They'll see the admin screens under Settings.",

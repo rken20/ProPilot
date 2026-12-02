@@ -11,6 +11,7 @@ import { InstallCard } from "@/components/install-app";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { avatarUrl } from "@/lib/media";
 import { AvatarEditor } from "./avatar-editor";
+import { usernameOf } from "@/lib/username-login";
 
 async function saveProfile(form: FormData) {
   "use server";
@@ -36,8 +37,8 @@ export default async function AccountPage() {
       </Card>
       <Card className="max-w-xl">
         <form action={saveProfile} className="space-y-4">
-          <Field label="Email" htmlFor="email" hint={say("Used to sign in. Changing it comes later in the beta.", "Ito ang gamit sa pag-sign in. Sa susunod pa ito mapapalitan.")}>
-            <Input id="email" value={user.email ?? ""} readOnly disabled />
+          <Field label={usernameOf(user.email) ? "Username" : "Email"} htmlFor="email" hint={say("Used to sign in. Changing it comes later in the beta.", "Ito ang gamit sa pag-sign in. Sa susunod pa ito mapapalitan.")}>
+            <Input id="email" value={usernameOf(user.email) ?? user.email ?? ""} readOnly disabled />
           </Field>
           <Field label="Full name" htmlFor="fullName">
             <Input id="fullName" name="fullName" defaultValue={profile?.full_name ?? ""} />

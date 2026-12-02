@@ -11,6 +11,7 @@ import { changeMemberRole, revokeInvitation, setMemberActive } from "./actions";
 import { InviteForm } from "./invite-form";
 import { BusinessLanguage } from "./business-language";
 import { BusinessName } from "./business-name";
+import { loginLabel } from "@/lib/username-login";
 
 const ROLE_LABEL: Record<BusinessRole, string> = { owner: "Owner", admin: "Admin", agent: "Agent", marketing: "Marketing" };
 const ROLE_HELP: Record<BusinessRole, [english: string, taglish: string]> = {
@@ -77,7 +78,7 @@ export default async function TeamPage() {
                   <p className="font-medium">
                     {p?.full_name || p?.email || "Team member"} {isMe ? <span className="text-sm font-normal text-zinc-500">(you)</span> : null}
                   </p>
-                  <p className="truncate text-sm text-zinc-500">{p?.email}</p>
+                  <p className="truncate text-sm text-zinc-500">{p?.email ? loginLabel(p.email) : null}</p>
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">

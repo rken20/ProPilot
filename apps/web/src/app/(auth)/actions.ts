@@ -8,6 +8,7 @@ import { getOrigin } from "@/lib/auth";
 import { isGoogleEnabled } from "@/lib/auth-providers";
 import { fieldErrorsFrom, safeNext, str, type FormState } from "@/lib/form";
 import { createClient } from "@/lib/supabase/server";
+import { loginEmail, usernameOf } from "@/lib/username-login";
 
 export async function signUp(_prev: FormState, form: FormData): Promise<FormState> {
   const say = await siteSay();
@@ -42,16 +43,21 @@ export async function signUp(_prev: FormState, form: FormData): Promise<FormStat
 
 export async function signIn(_prev: FormState, form: FormData): Promise<FormState> {
   const say = await siteSay();
-  const parsed = signInSchema.safeParse({ email: str(form, "email"), password: str(form, "password") });
+  // An email, or the username of an account the app owner made for someone without email.
+  const parsed = signInSchema.safeParse({ email: loginEmail(str(form, "email")), password: str(form, "password") });
   const data = { email: str(form, "email") };
-  if (!parsed.success) return { fieldErrors: fieldErrorsFrom(parsed.error, say), data };
+  if (!parsed.success) {
+    const errors = fieldErrorsFrom(parsed.error, say);
+    if (errors.email) errors.email = say("Enter your email address or username", "I-type ang email address o username mo");
+    return { fieldErrors: errors, data };
+  }
 
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error) {
     const message = /confirm/i.test(error.message)
       ? say("Please confirm your email first. Check your inbox for the link.", "I-confirm muna ang email mo. I-check ang inbox mo para sa link.")
-      : say("Email or password is incorrect.", "Mali ang email o password.");
+      : say("Email, username or password is incorrect.", "Mali ang email, username o password.");
     return { error: message, data };
   }
   redirect(safeNext(str(form, "next"), "/start"));
@@ -59,7 +65,17 @@ export async function signIn(_prev: FormState, form: FormData): Promise<FormStat
 
 export async function requestPasswordReset(_prev: FormState, form: FormData): Promise<FormState> {
   const say = await siteSay();
-  const parsed = emailSchema.safeParse(str(form, "email"));
+  const typed = str(form, "email").trim();
+  // A username account has no inbox. Said for any username-shaped entry, whether or not the account exists.
+  if ((typed && !typed.includes("@")) || usernameOf(typed))
+    return {
+      error: say(
+        "Accounts that sign in with a username can't reset by email. Ask the person who gave you the account to set a new password.",
+        "Hindi pwedeng mag-reset by email ang accounts na username ang gamit. Hilingin sa nagbigay ng account na mag-set ng bagong password.",
+      ),
+      data: { email: typed },
+    };
+  const parsed = emailSchema.safeParse(typed);
   if (!parsed.success) return { fieldErrors: { email: parsed.error.issues[0]!.message }, data: { email: str(form, "email") } };
 
   const supabase = await createClient();

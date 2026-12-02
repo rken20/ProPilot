@@ -19,6 +19,7 @@ import {
   type AccountBusiness,
   type AdminCounts,
 } from "@/lib/admin-accounts";
+import { loginLabel, usernameOf } from "@/lib/username-login";
 
 const day = new Intl.DateTimeFormat("en-PH", {
   timeZone: "Asia/Manila",
@@ -49,7 +50,109 @@ type Actions = {
     form: FormData,
   ) => Promise<void>;
   setAdmin: (userId: string, makeAdmin: boolean, form: FormData) => Promise<void>;
+  createLogin: (form: FormData) => Promise<void>;
+  setLoginPassword: (userId: string, form: FormData) => Promise<void>;
 };
+
+/** The two password boxes, typed by the app owner. Never pre-filled. */
+function PasswordFields({ id }: { id: string }) {
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <div>
+        <Label htmlFor={`${id}-password`}>Password (at least 10 characters)</Label>
+        <Input id={`${id}-password`} name="password" type="password" required minLength={10} maxLength={128} autoComplete="new-password" />
+      </div>
+      <div>
+        <Label htmlFor={`${id}-confirm`}>Type it again</Label>
+        <Input id={`${id}-confirm`} name="confirmPassword" type="password" required minLength={10} maxLength={128} autoComplete="new-password" />
+      </div>
+    </div>
+  );
+}
+
+/** The app owner only: a sign-in with a username, for someone who doesn't use email. */
+function CreateLogin({ q, createLogin, businesses, say }: { q: string; createLogin: Actions["createLogin"]; businesses: Array<{ id: string; name: string }>; say: Say }) {
+  return (
+    <details className="mb-6 rounded-2xl border border-line bg-white p-5 shadow-[var(--shadow-card)]">
+      <summary className="cursor-pointer font-bold text-ink">Create a sign-in with a username…</summary>
+      <form action={createLogin} className="mt-4 space-y-4">
+        <input type="hidden" name="q" value={q} />
+        <p className="text-sm text-muted">
+          {say(
+            "For someone who doesn't use email. They log in at myhomeseller.ai/login with the username and password you set here. They can't reset the password themselves; you can set a new one from their account below.",
+            "Para sa taong hindi gumagamit ng email. Magla-log in sila sa myhomeseller.ai/login gamit ang username at password na ise-set mo dito. Hindi nila kayang i-reset ang password; ikaw ang magse-set ng bago sa account nila sa ibaba.",
+          )}
+        </p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <Label htmlFor="login-name">Their name</Label>
+            <Input id="login-name" name="fullName" required minLength={2} maxLength={120} autoComplete="off" />
+          </div>
+          <div>
+            <Label htmlFor="login-username">Username</Label>
+            <Input
+              id="login-username"
+              name="username"
+              required
+              minLength={3}
+              maxLength={30}
+              pattern="[A-Za-z0-9][A-Za-z0-9._\-]{1,28}[A-Za-z0-9]"
+              title="3 to 30 letters or numbers, no spaces"
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+            />
+          </div>
+        </div>
+        <PasswordFields id="login" />
+        <div className="space-y-2 text-sm text-ink">
+          {businesses.length ? (
+            <div className="max-w-sm">
+              <Label htmlFor="login-business">Add them to a business as an Admin</Label>
+              <Select id="login-business" name="business" defaultValue={businesses[0]!.id}>
+                {businesses.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+                <option value="">Don&apos;t add: they set up their own business</option>
+              </Select>
+            </div>
+          ) : null}
+          <label className="flex items-start gap-2.5">
+            <input type="checkbox" name="makeAdmin" className="mt-0.5 accent-[#1565e6]" />
+            <span>
+              <span className="font-semibold">Make them an app admin too.</span>{" "}
+              <span className="text-muted">
+                {say(
+                  "They could confirm payments, restrict and delete accounts, and open sellers' verification documents. Leave it off if they only want to look around the app.",
+                  "Makakapag-confirm sila ng payments, makakapag-restrict at delete ng accounts, at mabubuksan nila ang verification documents ng sellers. Huwag i-tick kung titingin lang sila sa app.",
+                )}
+              </span>
+            </span>
+          </label>
+        </div>
+        <SubmitButton pendingText="Creating…">Create Sign-in</SubmitButton>
+      </form>
+    </details>
+  );
+}
+
+/** The app owner only, on a username account: a new password, since no reset email can reach it. */
+function PasswordForm({ a, q, setLoginPassword }: { a: Account; q: string; setLoginPassword: Actions["setLoginPassword"] }) {
+  return (
+    <details className="border-t border-line pt-4">
+      <summary className="cursor-pointer text-sm font-semibold text-grape-700 hover:text-grape-800">Set a new password…</summary>
+      <form action={setLoginPassword.bind(null, a.user_id)} className="mt-3 space-y-3 rounded-2xl bg-grape-50/60 p-4">
+        <input type="hidden" name="q" value={q} />
+        <PasswordFields id={`pw-${a.user_id}`} />
+        <SubmitButton variant="secondary" pendingText="Saving…">
+          Set Password
+        </SubmitButton>
+      </form>
+    </details>
+  );
+}
 
 function Tile({
   label,
@@ -236,8 +339,8 @@ function AdminForm({ a, q, setAdmin, say }: { a: Account; q: string; setAdmin: A
           </p>
         </div>
         <div className="max-w-sm">
-          <Label htmlFor={id}>Type their email to confirm</Label>
-          <Input id={id} name="confirm" type="email" required autoComplete="off" placeholder={a.email ?? ""} />
+          <Label htmlFor={id}>Type their {usernameOf(a.email) ? "username" : "email"} to confirm</Label>
+          <Input id={id} name="confirm" type="text" required autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder={usernameOf(a.email) ?? a.email ?? ""} />
         </div>
         <SubmitButton pendingText="Saving…">Make App Admin</SubmitButton>
       </form>
@@ -279,9 +382,7 @@ function AccountCard({
             {a.user_id === meId ? <Badge>You</Badge> : null}
             {restricted ? <Badge tone="hot">Restricted</Badge> : null}
           </p>
-          <p className="text-sm break-all text-muted">
-            {a.email ?? "No email"}
-          </p>
+          <p className="text-sm break-all text-muted">{loginLabel(a.email)}</p>
         </div>
         <p className="text-xs text-muted sm:text-right">
           Signed up {day.format(new Date(a.signed_up))}
@@ -343,6 +444,7 @@ function AccountCard({
         </p>
       )}
 
+      {meId === ownerId && a.user_id !== meId && usernameOf(a.email) ? <PasswordForm a={a} q={q} setLoginPassword={actions.setLoginPassword} /> : null}
       {meId === ownerId && a.user_id !== meId ? <AdminForm a={a} q={q} setAdmin={actions.setAdmin} say={say} /> : null}
 
       {locked ? null : (
@@ -404,15 +506,17 @@ function AccountCard({
               </div>
               <div className="max-w-sm">
                 <Label htmlFor={`confirm-${a.user_id}`}>
-                  Type their email to confirm
+                  Type their {usernameOf(a.email) ? "username" : "email"} to confirm
                 </Label>
                 <Input
                   id={`confirm-${a.user_id}`}
                   name="confirm"
-                  type="email"
+                  type="text"
                   required
                   autoComplete="off"
-                  placeholder={a.email ?? ""}
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  placeholder={usernameOf(a.email) ?? a.email ?? ""}
                 />
               </div>
               <SubmitButton variant="danger" pendingText="Deleting…">
@@ -435,6 +539,7 @@ export function AccountsView({
   notice,
   meId,
   ownerId,
+  ownsBusinesses = [],
   now,
   actions,
   limit,
@@ -449,6 +554,8 @@ export function AccountsView({
   notice?: string;
   meId: string;
   ownerId: string | null;
+  /** The businesses the app owner owns, offered when they create a sign-in. */
+  ownsBusinesses?: Array<{ id: string; name: string }>;
   now: Date;
   actions: Actions;
   limit: number;
@@ -501,6 +608,8 @@ export function AccountsView({
           <Alert tone={said.tone}>{say(said.text, said.textTl)}</Alert>
         </div>
       ) : null}
+
+      {meId === ownerId ? <CreateLogin q={q} createLogin={actions.createLogin} businesses={ownsBusinesses} say={say} /> : null}
 
       <form
         method="get"

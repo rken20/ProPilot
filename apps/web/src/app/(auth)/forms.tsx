@@ -46,8 +46,8 @@ export function SignInForm({ next, notice }: { next?: string; notice?: string })
       {next ? <input type="hidden" name="next" value={next} /> : null}
       {notice ? <Alert tone="info">{notice}</Alert> : null}
       {state.error ? <Alert>{state.error}</Alert> : null}
-      <Field label="Email" htmlFor="email" error={state.fieldErrors?.email}>
-        <Input id="email" name="email" type="email" autoComplete="email" defaultValue={state.data?.email} required />
+      <Field label="Email or username" htmlFor="email" error={state.fieldErrors?.email}>
+        <Input id="email" name="email" type="text" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="username" defaultValue={state.data?.email} required />
       </Field>
       <Field label="Password" htmlFor="password" error={state.fieldErrors?.password}>
         <Input id="password" name="password" type="password" autoComplete="current-password" required />

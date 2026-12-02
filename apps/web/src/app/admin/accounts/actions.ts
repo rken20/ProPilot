@@ -3,12 +3,17 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { passwordSchema } from "@propilot/shared";
 import { validUntil } from "@/lib/admin-accounts";
+import { getMemberships } from "@/lib/auth";
 import { emailUser } from "@/lib/billing-email";
 import { str } from "@/lib/form";
 import { AVATAR_BUCKET, MEDIA_BUCKET } from "@/lib/media";
 import { siteOrigin } from "@/lib/site";
+import { businessPlan } from "@/lib/plan";
+import { teamSeatsUsed } from "@/lib/plan-limits";
 import { requireSuperAdmin } from "@/lib/superadmin";
+import { cleanUsername, sameLogin, usernameEmail, usernameOf } from "@/lib/username-login";
 import { VERIFY_BUCKET, verificationPaths } from "@/lib/verification";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -109,8 +114,7 @@ export async function setAdmin(userId: string, makeAdmin: boolean, form: FormDat
   if (!UUID.test(userId) || userId === user.id) back(form, "admin-not-allowed");
   if (makeAdmin) {
     const { data: target } = await admin.auth.admin.getUserById(userId);
-    const email = target?.user?.email?.toLowerCase();
-    if (!email || str(form, "confirm").trim().toLowerCase() !== email) back(form, "admin-email-mismatch");
+    if (!sameLogin(str(form, "confirm"), target?.user?.email)) back(form, "admin-email-mismatch");
   }
   const { error } = await admin.rpc("admin_set_admin", { p_user: userId, p_admin: makeAdmin, p_by: user.id });
   if (error) {
@@ -132,6 +136,97 @@ export async function setAdmin(userId: string, makeAdmin: boolean, form: FormDat
   ).catch((e) => console.error("[admin] admin email failed:", e instanceof Error ? e.message : String(e)));
   revalidatePath("/app", "layout");
   back(form, makeAdmin ? "admin-added" : "admin-removed");
+}
+
+/** Whether this signed-in admin is the app owner: the one person who makes sign-ins and admins. */
+async function isAppOwner(admin: SupabaseClient, userId: string): Promise<boolean> {
+  const { data } = await admin.from("profiles").select("is_app_owner").eq("id", userId).maybeSingle();
+  return data?.is_app_owner === true;
+}
+
+/**
+ * The app owner creates a sign-in for someone who doesn't use email: a
+ * username and a password the owner types. Optionally the new account is made
+ * an app admin and added to one of the owner's businesses as an Admin, so the
+ * person lands in a working app. The password is passed straight to the
+ * sign-in service: it is never stored by the app, logged or put in a link.
+ */
+export async function createLogin(form: FormData) {
+  const { user, admin } = await requireSuperAdmin();
+  if (!(await isAppOwner(admin, user.id))) back(form, "admin-not-allowed");
+
+  const fullName = str(form, "fullName").replace(/\s+/g, " ").trim();
+  const username = cleanUsername(str(form, "username"));
+  const password = passwordSchema.safeParse(str(form, "password"));
+  if (fullName.length < 2 || fullName.length > 120) back(form, "login-name");
+  if (!username) back(form, "login-username");
+  if (!password.success) back(form, "login-password");
+  if (password.data !== str(form, "confirmPassword")) back(form, "login-mismatch");
+
+  // Which of the owner's businesses to add them to, if any: it must be one the owner owns, with a seat free.
+  const joinId = str(form, "business");
+  let join: { businessId: string } | null = null;
+  if (joinId) {
+    const mine = (await getMemberships()).find((m) => m.businessId === joinId && m.role === "owner");
+    if (!mine) back(form, "login-failed");
+    const plan = await businessPlan(joinId);
+    if (plan.teamMembers !== null && (await teamSeatsUsed(admin, joinId)) >= plan.teamMembers) back(form, "login-seats");
+    join = { businessId: joinId };
+  }
+
+  const { data: created, error } = await admin.auth.admin.createUser({
+    email: usernameEmail(username),
+    password: password.data,
+    email_confirm: true,
+    user_metadata: { full_name: fullName, account_type: "agent" },
+  });
+  if (error || !created.user) {
+    console.error("[admin] create sign-in failed:", error?.message);
+    back(form, /already|exists|registered/i.test(error?.message ?? "") ? "login-taken" : "login-failed");
+  }
+  const newId = created.user.id;
+  await admin.from("audit_logs").insert({ actor_id: user.id, action: "admin.login.create", target_type: "user", target_id: newId, metadata: { username } });
+
+  let partial = false;
+  if (join) {
+    const { error: joinError } = await admin.from("business_members").insert({ business_id: join.businessId, user_id: newId, role: "admin", status: "active" });
+    if (joinError) {
+      console.error("[admin] add new sign-in to business failed:", joinError.message);
+      partial = true;
+    }
+  }
+  if (str(form, "makeAdmin") === "on") {
+    const { error: adminError } = await admin.rpc("admin_set_admin", { p_user: newId, p_admin: true, p_by: user.id });
+    if (adminError) {
+      console.error("[admin] make new sign-in admin failed:", adminError.message);
+      partial = true;
+    }
+  }
+  revalidatePath("/app", "layout");
+  back(form, partial ? "login-partial" : "login-created");
+}
+
+/**
+ * The app owner sets a new password on a username account, which has no email
+ * to reset by. Never on an account with a real email: that person resets their
+ * own from the sign-in page.
+ */
+export async function setLoginPassword(userId: string, form: FormData) {
+  const { user, admin } = await requireSuperAdmin();
+  if (!UUID.test(userId) || userId === user.id || !(await isAppOwner(admin, user.id))) back(form, "admin-not-allowed");
+  const { data: target } = await admin.auth.admin.getUserById(userId);
+  if (!usernameOf(target?.user?.email)) back(form, "admin-not-allowed");
+  const password = passwordSchema.safeParse(str(form, "password"));
+  if (!password.success) back(form, "login-password");
+  if (password.data !== str(form, "confirmPassword")) back(form, "login-mismatch");
+
+  const { error } = await admin.auth.admin.updateUserById(userId, { password: password.data });
+  if (error) {
+    console.error("[admin] set password failed:", error.message);
+    back(form, "password-failed");
+  }
+  await admin.from("audit_logs").insert({ actor_id: user.id, action: "admin.login.password", target_type: "user", target_id: userId });
+  back(form, "password-set");
 }
 
 /** Every photo file of the businesses about to be deleted. The API returns 1,000 rows at a time. */
@@ -186,8 +281,7 @@ export async function deleteAccount(userId: string, form: FormData) {
   if (!UUID.test(userId) || userId === user.id) back(form, "not-allowed");
 
   const { data: target } = await admin.auth.admin.getUserById(userId);
-  const email = target?.user?.email?.toLowerCase();
-  if (!email || str(form, "confirm").trim().toLowerCase() !== email)
+  if (!sameLogin(str(form, "confirm"), target?.user?.email))
     back(form, "email-mismatch");
 
   // Read what to remove from storage before the records that name the files are gone.

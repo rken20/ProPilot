@@ -3,7 +3,8 @@ import type { Account, AdminCounts } from "@/lib/admin-accounts";
 import { requireSuperAdmin } from "@/lib/superadmin";
 import { AdminTabs } from "../admin-tabs";
 import { AccountsView } from "./accounts-view";
-import { deleteAccount, setAdmin, setPlan, setRestricted, setVerified } from "./actions";
+import { getMemberships } from "@/lib/auth";
+import { createLogin, deleteAccount, setAdmin, setLoginPassword, setPlan, setRestricted, setVerified } from "./actions";
 
 export const metadata = { title: "Accounts · MyHomeSeller admin" };
 
@@ -49,6 +50,8 @@ export default async function AdminAccountsPage({
     // The one person who can add and remove admins.
     admin.from("profiles").select("id").eq("is_app_owner", true).maybeSingle(),
   ]);
+  // For the owner's "Create a sign-in" form: the businesses they own, to add the new person to.
+  const ownsBusinesses = owner?.id === user.id ? (await getMemberships()).filter((m) => m.role === "owner").map((m) => ({ id: m.businessId, name: m.businessName })) : [];
   if (countsError || listError)
     console.error(
       "[admin] accounts failed:",
@@ -69,8 +72,9 @@ export default async function AdminAccountsPage({
         notice={notice}
         meId={user.id}
         ownerId={(owner?.id as string | undefined) ?? null}
+        ownsBusinesses={ownsBusinesses}
         now={new Date()}
-        actions={{ setPlan, setRestricted, deleteAccount, setVerified, setAdmin }}
+        actions={{ setPlan, setRestricted, deleteAccount, setVerified, setAdmin, createLogin, setLoginPassword }}
         limit={LIMIT}
         lang={await userLang()}
       />
