@@ -138,6 +138,11 @@ export const ACCOUNT_NOTICES: Record<
     text: "Account deleted.",
     textTl: "Na-delete na ang account.",
   },
+  "admin-email-mismatch": {
+    tone: "error",
+    text: "The email you typed doesn't match the account, so they weren't made an admin.",
+    textTl: "Hindi tugma sa account ang email na tinype mo, kaya hindi sila ginawang admin.",
+  },
   "email-mismatch": {
     tone: "error",
     text: "The email you typed doesn't match the account, so nothing was deleted.",
@@ -160,6 +165,31 @@ export const ACCOUNT_NOTICES: Record<
     text: "Account deleted, but some photo files couldn't be removed from storage. They are no longer linked from anywhere.",
     textTl:
       "Na-delete na ang account, pero may ilang photo file na hindi natanggal sa storage. Wala na itong link kahit saan.",
+  },
+  "admin-added": {
+    tone: "success",
+    text: "They're an app admin now, and we emailed them. They'll see the admin screens under Settings.",
+    textTl: "App admin na sila, at na-email na namin sila. Makikita nila ang admin screens sa Settings.",
+  },
+  "admin-removed": {
+    tone: "success",
+    text: "Admin access removed, and we emailed them. Their own business is untouched.",
+    textTl: "Inalis na ang admin access, at na-email na namin sila. Hindi nagalaw ang sarili nilang business.",
+  },
+  "admin-failed": {
+    tone: "error",
+    text: "Couldn't change admin access. Nothing was changed. Try again.",
+    textTl: "Hindi nabago ang admin access. Walang nabago. Subukan ulit.",
+  },
+  "admin-restricted": {
+    tone: "error",
+    text: "That account is restricted. Lift the restriction first, then make them an admin.",
+    textTl: "Naka-restrict ang account na iyan. Alisin muna ang restriction, tapos gawin silang admin.",
+  },
+  "admin-not-allowed": {
+    tone: "error",
+    text: "Only the app owner can add or remove admins, and not on their own account.",
+    textTl: "Ang app owner lang ang pwedeng magdagdag o mag-alis ng admins, at hindi sa sarili niyang account.",
   },
   "not-allowed": {
     tone: "error",

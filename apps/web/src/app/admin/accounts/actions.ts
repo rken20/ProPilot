@@ -4,8 +4,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { validUntil } from "@/lib/admin-accounts";
+import { emailUser } from "@/lib/billing-email";
 import { str } from "@/lib/form";
 import { AVATAR_BUCKET, MEDIA_BUCKET } from "@/lib/media";
+import { siteOrigin } from "@/lib/site";
 import { requireSuperAdmin } from "@/lib/superadmin";
 import { VERIFY_BUCKET, verificationPaths } from "@/lib/verification";
 
@@ -94,6 +96,42 @@ export async function setVerified(businessId: string, verified: boolean, form: F
   revalidatePath("/properties");
   revalidatePath("/app", "layout");
   back(form, verified ? "verified" : "unverified");
+}
+
+/**
+ * The app owner makes another account an app admin, or takes that back. To add
+ * one, the owner types the account's email first, since an admin can confirm
+ * payments, delete accounts and open sellers' verification documents. The
+ * database checks again that it is the owner asking.
+ */
+export async function setAdmin(userId: string, makeAdmin: boolean, form: FormData) {
+  const { user, admin } = await requireSuperAdmin();
+  if (!UUID.test(userId) || userId === user.id) back(form, "admin-not-allowed");
+  if (makeAdmin) {
+    const { data: target } = await admin.auth.admin.getUserById(userId);
+    const email = target?.user?.email?.toLowerCase();
+    if (!email || str(form, "confirm").trim().toLowerCase() !== email) back(form, "admin-email-mismatch");
+  }
+  const { error } = await admin.rpc("admin_set_admin", { p_user: userId, p_admin: makeAdmin, p_by: user.id });
+  if (error) {
+    console.error("[admin] set admin failed:", error.message);
+    back(form, /only the app owner|your own|stays an admin/.test(error.message) ? "admin-not-allowed" : /restriction/.test(error.message) ? "admin-restricted" : "admin-failed");
+  }
+  await emailUser(
+    admin,
+    userId,
+    makeAdmin ? "You're now a MyHomeSeller admin" : "Your MyHomeSeller admin access was removed",
+    makeAdmin
+      ? [
+          ["What changed", "The owner of MyHomeSeller made your account an app admin."],
+          ["What you can do", "Check GCash payments, manage accounts and plans, review listing reports and verify sellers."],
+          ["Where", "Open MyHomeSeller, then Settings."],
+        ]
+      : [["What changed", "Your account is no longer an app admin. Your own business and listings are untouched."]],
+    { label: "Open MyHomeSeller", url: `${siteOrigin() ?? "https://myhomeseller.ai"}/app` },
+  ).catch((e) => console.error("[admin] admin email failed:", e instanceof Error ? e.message : String(e)));
+  revalidatePath("/app", "layout");
+  back(form, makeAdmin ? "admin-added" : "admin-removed");
 }
 
 /** Every photo file of the businesses about to be deleted. The API returns 1,000 rows at a time. */

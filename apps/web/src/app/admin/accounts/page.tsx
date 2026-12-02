@@ -3,7 +3,7 @@ import type { Account, AdminCounts } from "@/lib/admin-accounts";
 import { requireSuperAdmin } from "@/lib/superadmin";
 import { AdminTabs } from "../admin-tabs";
 import { AccountsView } from "./accounts-view";
-import { deleteAccount, setPlan, setRestricted, setVerified } from "./actions";
+import { deleteAccount, setAdmin, setPlan, setRestricted, setVerified } from "./actions";
 
 export const metadata = { title: "Accounts · MyHomeSeller admin" };
 
@@ -32,6 +32,7 @@ export default async function AdminAccountsPage({
     { data: counts, error: countsError },
     { data: accounts, error: listError },
     { data: plans },
+    { data: owner },
   ] = await Promise.all([
     admin.rpc("admin_counts", { p_by: user.id }),
     admin.rpc("admin_accounts", {
@@ -45,6 +46,8 @@ export default async function AdminAccountsPage({
       .eq("is_active", true)
       .neq("price_minor", 0)
       .order("sort_order"),
+    // The one person who can add and remove admins.
+    admin.from("profiles").select("id").eq("is_app_owner", true).maybeSingle(),
   ]);
   if (countsError || listError)
     console.error(
@@ -65,8 +68,9 @@ export default async function AdminAccountsPage({
         q={q}
         notice={notice}
         meId={user.id}
+        ownerId={(owner?.id as string | undefined) ?? null}
         now={new Date()}
-        actions={{ setPlan, setRestricted, deleteAccount, setVerified }}
+        actions={{ setPlan, setRestricted, deleteAccount, setVerified, setAdmin }}
         limit={LIMIT}
         lang={await userLang()}
       />

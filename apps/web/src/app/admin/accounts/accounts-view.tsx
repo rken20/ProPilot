@@ -48,6 +48,7 @@ type Actions = {
     verified: boolean,
     form: FormData,
   ) => Promise<void>;
+  setAdmin: (userId: string, makeAdmin: boolean, form: FormData) => Promise<void>;
 };
 
 function Tile({
@@ -195,9 +196,59 @@ function VerifyForm({
   );
 }
 
+/** The app owner only: make this person an app admin, or take that back. */
+function AdminForm({ a, q, setAdmin, say }: { a: Account; q: string; setAdmin: Actions["setAdmin"]; say: Say }) {
+  if (a.is_superadmin)
+    return (
+      <form action={setAdmin.bind(null, a.user_id, false)} className="border-t border-line pt-4">
+        <input type="hidden" name="q" value={q} />
+        <p className="mb-2 text-sm text-muted">
+          {say(
+            "This person is an app admin. Removing that leaves their own business and listings as they are.",
+            "App admin ang taong ito. Kapag inalis, hindi magagalaw ang sarili nilang business at listings.",
+          )}
+        </p>
+        <SubmitButton variant="secondary" pendingText="Saving…">
+          Remove Admin Access
+        </SubmitButton>
+      </form>
+    );
+  if (a.status !== "active") return null;
+  const id = `admin-${a.user_id}`;
+  return (
+    <details className="border-t border-line pt-4">
+      <summary className="cursor-pointer text-sm font-semibold text-grape-700 hover:text-grape-800">Make app admin…</summary>
+      <form action={setAdmin.bind(null, a.user_id, true)} className="mt-3 space-y-3 rounded-2xl bg-grape-50/60 p-4">
+        <input type="hidden" name="q" value={q} />
+        <div className="text-sm text-ink">
+          <p className="font-semibold">{say("An app admin can:", "Kaya ng app admin na:")}</p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5">
+            <li>{say("confirm GCash payments and give plans", "mag-confirm ng GCash payments at magbigay ng plans")}</li>
+            <li>{say("restrict and delete accounts", "mag-restrict at mag-delete ng accounts")}</li>
+            <li>{say("open sellers' verification documents and mark them verified", "buksan ang verification documents ng sellers at i-mark silang verified")}</li>
+            <li>{say("take listings down and see every business's numbers", "mag-take down ng listings at makita ang numbers ng bawat business")}</li>
+          </ul>
+          <p className="mt-2 text-muted">
+            {say(
+              "They can't add or remove admins, and can't restrict or delete you. You can take this back any time.",
+              "Hindi sila pwedeng magdagdag o mag-alis ng admins, at hindi ka nila mare-restrict o made-delete. Pwede mo itong bawiin kahit kailan.",
+            )}
+          </p>
+        </div>
+        <div className="max-w-sm">
+          <Label htmlFor={id}>Type their email to confirm</Label>
+          <Input id={id} name="confirm" type="email" required autoComplete="off" placeholder={a.email ?? ""} />
+        </div>
+        <SubmitButton pendingText="Saving…">Make App Admin</SubmitButton>
+      </form>
+    </details>
+  );
+}
+
 function AccountCard({
   a,
   meId,
+  ownerId,
   q,
   now,
   actions,
@@ -207,6 +258,8 @@ function AccountCard({
   say: Say;
   a: Account;
   meId: string;
+  /** The app owner's account, or null if none is set. */
+  ownerId: string | null;
   q: string;
   now: Date;
   actions: Actions;
@@ -222,7 +275,7 @@ function AccountCard({
         <div className="min-w-0">
           <p className="flex flex-wrap items-center gap-2 text-lg font-bold tracking-tight">
             <span className="break-words">{a.full_name || "No name yet"}</span>
-            {a.is_superadmin ? <Badge tone="brand">App admin</Badge> : null}
+            {a.user_id === ownerId ? <Badge tone="brand">App owner</Badge> : a.is_superadmin ? <Badge tone="brand">App admin</Badge> : null}
             {a.user_id === meId ? <Badge>You</Badge> : null}
             {restricted ? <Badge tone="hot">Restricted</Badge> : null}
           </p>
@@ -289,6 +342,8 @@ function AccountCard({
           Hasn&apos;t set up a business yet.
         </p>
       )}
+
+      {meId === ownerId && a.user_id !== meId ? <AdminForm a={a} q={q} setAdmin={actions.setAdmin} say={say} /> : null}
 
       {locked ? null : (
         <div className="flex flex-wrap items-start gap-3 border-t border-line pt-4">
@@ -379,6 +434,7 @@ export function AccountsView({
   q,
   notice,
   meId,
+  ownerId,
   now,
   actions,
   limit,
@@ -392,6 +448,7 @@ export function AccountsView({
   q: string;
   notice?: string;
   meId: string;
+  ownerId: string | null;
   now: Date;
   actions: Actions;
   limit: number;
@@ -405,10 +462,17 @@ export function AccountsView({
     <>
       <PageHeader icon3d="team" tone="lavender"
         title="Accounts"
-        description={say(
-          "Everyone who has signed up, their businesses and plans. Change a plan, restrict an account or delete one.",
-          "Lahat ng nag-sign up, pati ang businesses at plans nila. Magpalit ng plan, mag-restrict ng account o mag-delete.",
-        )}
+        description={
+          meId === ownerId
+            ? say(
+                "Everyone who has signed up, their businesses and plans. Change a plan, restrict an account or delete one. As the app owner, you can also make someone an app admin.",
+                "Lahat ng nag-sign up, pati ang businesses at plans nila. Magpalit ng plan, mag-restrict ng account o mag-delete. Bilang app owner, pwede mo ring gawing app admin ang isang tao.",
+              )
+            : say(
+                "Everyone who has signed up, their businesses and plans. Change a plan, restrict an account or delete one.",
+                "Lahat ng nag-sign up, pati ang businesses at plans nila. Magpalit ng plan, mag-restrict ng account o mag-delete.",
+              )
+        }
       />
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-3">
@@ -491,6 +555,7 @@ export function AccountsView({
                   say={say}
                   a={a}
                   meId={meId}
+                  ownerId={ownerId}
                   q={q}
                   now={now}
                   actions={actions}
