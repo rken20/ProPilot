@@ -56,7 +56,19 @@ export default async function GetAppPage() {
                 <InstallHere initial={device} url={url} />
               </div>
             </div>
-            <Icon3d name="phone" size={128} className="max-sm:hidden" />
+            {/* A phone showing the real dashboard (with a sample business). It runs off the bottom of the panel, which crops it. */}
+            <div className="h-[19rem] shrink-0 self-start max-lg:hidden lg:mr-8">
+              <div className="w-[230px] rotate-[4deg] rounded-[2.5rem] bg-[#0b1220] p-2 shadow-[0_34px_60px_-18px_rgb(0_0_0/0.65)] ring-1 ring-white/25">
+                <div className="overflow-hidden rounded-[2rem] bg-[#0c2563]">
+                  {/* The status bar, in the app bar's navy, with the camera. */}
+                  <div className="grid h-6 place-items-center">
+                    <span className="h-2.5 w-14 rounded-full bg-[#0b1220]" />
+                  </div>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- pre-sized static screenshot */}
+                  <img src="/images/get-app/dashboard-phone.webp" alt={say("The MyHomeSeller dashboard on a phone", "Ang MyHomeSeller dashboard sa phone")} width={520} height={1125} className="block w-full" />
+                </div>
+              </div>
+            </div>
           </div>
         </section>
 
