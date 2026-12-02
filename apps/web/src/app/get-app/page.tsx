@@ -91,8 +91,8 @@ export default async function GetAppPage() {
           <Device icon="phone" tile="bg-tile-sky" name="iPhone and iPad">
             <li>{say("Open this page in Safari.", "Buksan ang page na ito sa Safari.")}</li>
             <li>
-              {say("Tap Share", "I-tap ang Share")} <Share className={icon} aria-hidden />
-              {say(", then", ", tapos")} <b>Add to Home Screen</b>.
+              {say("Tap Share", "I-tap ang Share")} <Share className={icon} aria-hidden />{" "}
+              {say("(on newer iPhones, tap ··· at the bottom right first), then", "(sa mas bagong iPhone, i-tap muna ang ··· sa kanang ibaba), tapos")} <b>Add to Home Screen</b>.
             </li>
             <li>
               {say("Tap", "I-tap ang")} <b>Add</b>. {say("MyHomeSeller appears on your home screen.", "Lalabas ang MyHomeSeller sa home screen mo.")}

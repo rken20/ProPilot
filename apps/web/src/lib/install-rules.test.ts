@@ -11,6 +11,8 @@ const UA = {
     "Mozilla/5.0 (Linux; Android 14; SM-A546E Build/UP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36 [FB_IAB/Orca-Android;FBAV/480.0.0.0;]",
   androidWebview: "Mozilla/5.0 (Linux; Android 14; SM-A546E Build/UP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36",
   iphoneSafari: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1",
+  iphoneSafari26: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1",
+  ipadSafari: "Mozilla/5.0 (iPad; CPU OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1",
   iphoneChrome: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.0.0 Mobile/15E148 Safari/604.1",
   iphoneFacebook: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 [FBAN/FBIOS;FBAV/490.0.0;FBDV/iPhone15,2]",
   iphoneInstagram: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 350.0.0",
@@ -26,21 +28,24 @@ describe("how a device installs the app", () => {
     for (const ua of [UA.androidChrome, UA.samsung, UA.macChrome, UA.winEdge]) expect(installDevice(ua).way).toBe("prompt");
   });
 
-  it("sends iPhones to Share, and knows Safari from other iPhone browsers", () => {
-    expect(installDevice(UA.iphoneSafari)).toEqual({ way: "ios", inApp: null, iosSafari: true });
-    expect(installDevice(UA.iphoneChrome)).toEqual({ way: "ios", inApp: null, iosSafari: false });
+  it("sends iPhones to Share, and knows where Share is", () => {
+    expect(installDevice(UA.iphoneSafari)).toEqual({ way: "ios", inApp: null, ios: "safari" });
+    expect(installDevice(UA.iphoneSafari26)).toEqual({ way: "ios", inApp: null, ios: "safari26" });
+    expect(installDevice(UA.ipadSafari)).toEqual({ way: "ios", inApp: null, ios: "ipad" });
+    expect(installDevice(UA.iphoneChrome)).toEqual({ way: "ios", inApp: null, ios: "other" });
+    expect(installDevice(UA.androidChrome).ios).toBe("");
   });
 
   it("knows an iPad from a Mac by its touch screen", () => {
     expect(installDevice(UA.macSafari, 0).way).toBe("mac-safari");
-    expect(installDevice(UA.macSafari, 5)).toEqual({ way: "ios", inApp: null, iosSafari: true });
+    expect(installDevice(UA.macSafari, 5)).toEqual({ way: "ios", inApp: null, ios: "ipad" });
   });
 
   it("spots the browsers built into other apps, which can't install", () => {
     expect(installDevice(UA.androidFacebook)).toMatchObject({ way: "in-app-android", inApp: "Facebook" });
     expect(installDevice(UA.androidMessenger)).toMatchObject({ way: "in-app-android", inApp: "Messenger" });
     expect(installDevice(UA.androidWebview)).toMatchObject({ way: "in-app-android", inApp: "this app" });
-    expect(installDevice(UA.iphoneFacebook)).toEqual({ way: "in-app-ios", inApp: "Facebook", iosSafari: false });
+    expect(installDevice(UA.iphoneFacebook)).toEqual({ way: "in-app-ios", inApp: "Facebook", ios: "other" });
     expect(installDevice(UA.iphoneInstagram)).toMatchObject({ way: "in-app-ios", inApp: "Instagram" });
   });
 

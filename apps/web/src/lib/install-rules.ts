@@ -26,8 +26,14 @@ export type InstallDevice = {
   way: InstallWay;
   /** The app whose built-in browser this is, as people call it, or null in a real browser. */
   inApp: string | null;
-  /** On an iPhone: whether this is Safari itself, where Share sits at the bottom. */
-  iosSafari: boolean;
+  /**
+   * On an iPhone or iPad, where Share is, since that decides what to point at:
+   * "safari26" is Safari 26 or later on an iPhone, which tucks Share behind the
+   * ··· button at the bottom right; "safari" is older iPhone Safari, with Share
+   * in the middle of the bottom bar; "ipad" has it at the top; "other" is
+   * another browser. Empty off iOS.
+   */
+  ios: "" | "safari26" | "safari" | "ipad" | "other";
 };
 
 function inAppName(ua: string): string | null {
@@ -46,8 +52,11 @@ export function installDevice(ua: string, maxTouchPoints = 0): InstallDevice {
   const ios = /iPad|iPhone|iPod/.test(ua) || (ua.includes("Macintosh") && maxTouchPoints > 1);
   const android = /Android/.test(ua);
   const inApp = inAppName(ua);
-  const iosSafari = ios && !/CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo/.test(ua) && !inApp;
-  const done = (way: InstallWay): InstallDevice => ({ way, inApp, iosSafari });
+  const safari = ios && !/CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo/.test(ua) && !inApp;
+  // Safari says its own version in "Version/26.0"; the iOS number beside it stopped changing at 18.
+  const version = Number(/Version\/(\d+)/.exec(ua)?.[1] ?? 0);
+  const where: InstallDevice["ios"] = !ios ? "" : !safari ? "other" : !/iPhone|iPod/.test(ua) ? "ipad" : version >= 26 ? "safari26" : "safari";
+  const done = (way: InstallWay): InstallDevice => ({ way, inApp, ios: where });
 
   if (inApp && android) return done("in-app-android");
   if (inApp && ios) return done("in-app-ios");
@@ -61,10 +70,10 @@ export function installDevice(ua: string, maxTouchPoints = 0): InstallDevice {
 }
 
 /** The device as one string, so the server's guess and the browser's own answer can be compared cheaply. */
-export const deviceKey = (d: InstallDevice) => `${d.way}|${d.inApp ?? ""}|${d.iosSafari ? 1 : 0}`;
+export const deviceKey = (d: InstallDevice) => `${d.way}|${d.inApp ?? ""}|${d.ios}`;
 export function deviceFromKey(key: string): InstallDevice {
-  const [way, inApp, safari] = key.split("|");
-  return { way: way as InstallWay, inApp: inApp || null, iosSafari: safari === "1" };
+  const [way, inApp, ios] = key.split("|");
+  return { way: way as InstallWay, inApp: inApp || null, ios: (ios ?? "") as InstallDevice["ios"] };
 }
 
 /**

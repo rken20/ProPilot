@@ -3,7 +3,7 @@
 import { useSay } from "@/components/lang";
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { Check, Copy, EllipsisVertical, MonitorDown, Share, X } from "lucide-react";
+import { ArrowDown, Check, Copy, Ellipsis, EllipsisVertical, MonitorDown, Share, X } from "lucide-react";
 import { Icon3d } from "@/components/icon-3d";
 import { buttonClass, cx } from "@/components/ui";
 import { chromeIntent, deviceFromKey, deviceKey, installDevice } from "@/lib/install-rules";
@@ -68,8 +68,8 @@ function IosSteps() {
   const say = useSay();
   return (
     <>
-      {say("In Safari, tap", "Sa Safari, i-tap ang")} <Share className="mx-0.5 inline size-4 align-[-3px]" aria-label="Share" />
-      {say(", then", ", tapos")}{" "}
+      {say("In Safari, tap", "Sa Safari, i-tap ang")} <Share className="mx-0.5 inline size-4 align-[-3px]" aria-label="Share" />{" "}
+      {say("(on newer iPhones, tap ··· first), then", "(sa mas bagong iPhone, i-tap muna ang ···), tapos")}{" "}
       <span className="font-semibold text-ink">Add to Home Screen</span>.
     </>
   );
@@ -252,21 +252,54 @@ export function InstallHere({ initial, url }: { initial: string; url: string }) 
   }
 
   if (device.way === "ios") {
+    const add = (
+      <>
+        {say("then", "tapos")} <b className={strong}>Add to Home Screen</b>.
+      </>
+    );
+    // The word, its icon and any comma stay on one line together.
+    const share = (after = "") => (
+      <span className="whitespace-nowrap">
+        <b className={strong}>Share</b> <Share className={cx(stepIcon, after && "mr-0")} aria-hidden />
+        {after}
+      </span>
+    );
     return (
-      <div className={box}>
-        <p className={strong}>{say("Two taps on your iPhone or iPad:", "Dalawang tap sa iPhone o iPad mo:")}</p>
-        <ol className="mt-3 space-y-2.5">
-          <Step n={1}>
-            {say("Tap", "I-tap ang")} <b className={strong}>Share</b> <Share className={stepIcon} aria-hidden />{" "}
-            {device.iosSafari ? say("at the bottom of the screen.", "sa ibaba ng screen.") : say("beside the address bar.", "sa tabi ng address bar.")}
-          </Step>
-          <Step n={2}>
-            {say("Scroll down and tap", "Mag-scroll pababa at i-tap ang")} <b className={strong}>Add to Home Screen</b>
-            {say(", then", ", tapos")} <b className={strong}>Add</b>.
-          </Step>
-        </ol>
-        <p className="mt-3 text-sm text-white/70">{say("Apple doesn't let a page do this for you, so it's these two taps.", "Hindi pinapayagan ng Apple na gawin ito ng page para sa iyo, kaya itong dalawang tap.")}</p>
-      </div>
+      <>
+        <p className={cx(box, "text-base")}>
+          {device.ios === "safari26" ? (
+            <>
+              {say("Tap", "I-tap ang")} <Ellipsis className={cx(stepIcon, "rounded-full bg-white/20")} aria-label={say("the three dots", "tatlong tuldok")} />{" "}
+              {say("below, then", "sa ibaba, tapos")} {share(",")} {add}
+            </>
+          ) : device.ios === "safari" ? (
+            <>
+              {say("Tap", "I-tap ang")} {share()} {say("below,", "sa ibaba,")} {add}
+            </>
+          ) : device.ios === "ipad" ? (
+            <>
+              {say("Tap", "I-tap ang")} {share()} {say("at the top,", "sa itaas,")} {add}
+            </>
+          ) : (
+            <>
+              {say("Tap", "I-tap ang")} {share()} {say("beside the address bar,", "sa tabi ng address bar,")} {add}
+            </>
+          )}
+        </p>
+        {/* On an iPhone in Safari, an arrow bobs just above the browser's bar, over the button to tap:
+            the ··· at the right on Safari 26 and later, Share in the middle before that. */}
+        {device.ios === "safari26" || device.ios === "safari" ? (
+          <span
+            aria-hidden
+            className={cx(
+              "pointer-events-none fixed bottom-[calc(env(safe-area-inset-bottom,0px)+0.5rem)] z-50 grid size-12 place-items-center rounded-full bg-sun text-sun-ink shadow-[0_10px_24px_-8px_rgb(0_0_0/0.5)] ring-4 ring-white/70 motion-safe:animate-bounce",
+              device.ios === "safari26" ? "right-3" : "left-1/2 -ml-6",
+            )}
+          >
+            <ArrowDown className="size-6" strokeWidth={3} />
+          </span>
+        ) : null}
+      </>
     );
   }
 
