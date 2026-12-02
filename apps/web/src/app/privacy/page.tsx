@@ -5,7 +5,7 @@ import { Logo } from "@/components/logo";
 
 export const metadata: Metadata = { title: "Privacy policy · MyHomeSeller", alternates: { canonical: "/privacy" } };
 
-const UPDATED = "20 November 2026";
+const UPDATED = "2 December 2026";
 
 /** Public privacy policy (also the URL registered with Meta and Google). */
 export default function PrivacyPage() {
