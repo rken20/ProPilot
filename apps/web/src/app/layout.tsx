@@ -4,6 +4,8 @@ import "@fontsource-variable/plus-jakarta-sans";
 import "@fontsource-variable/newsreader";
 import "./globals.css";
 import { siteOrigin } from "@/lib/site";
+import { DEMO } from "@/lib/demo";
+import { DEMO_SCRIPT, DemoBar } from "@/demo/layer";
 
 const origin = siteOrigin();
 const DESCRIPTION =
@@ -22,6 +24,8 @@ export const metadata: Metadata = {
   // under the status bar (globals.css paints that strip grape).
   appleWebApp: { capable: true, title: "MyHomeSeller", statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false },
+  // The no-login demo is a copy with made-up data: keep it out of search results.
+  ...(DEMO ? { robots: { index: false, follow: false } } : {}),
 };
 
 export const viewport: Viewport = {
@@ -41,9 +45,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${GeistMono.variable} h-full antialiased`} suppressHydrationWarning>
       <head>
         {/* Apply a saved dark-mode choice before the first paint. Static text, no user input. */}
-        <script dangerouslySetInnerHTML={{ __html: `${THEME_SCRIPT};${INSTALL_SCRIPT}` }} />
+        <script dangerouslySetInnerHTML={{ __html: DEMO ? `${THEME_SCRIPT};${DEMO_SCRIPT}` : `${THEME_SCRIPT};${INSTALL_SCRIPT}` }} />
       </head>
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        {DEMO ? <DemoBar /> : null}
+        {children}
+      </body>
     </html>
   );
 }

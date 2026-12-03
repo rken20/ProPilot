@@ -1,4 +1,5 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { DEMO } from "@/lib/demo";
 
 /**
  * AES-256-GCM for secrets at rest (Google refresh tokens; later Meta tokens).
@@ -19,6 +20,7 @@ export function encryptSecret(plain: string, rawKey?: string): string {
 }
 
 export function decryptSecret(box: string, rawKey?: string): string {
+  if (DEMO) return "demo"; // The no-login demo holds no secrets and calls no outside service.
   const [v, iv, tag, data] = box.split(".");
   if (v !== "v1" || !iv || !tag || !data) throw new Error("unrecognised secret format");
   const decipher = createDecipheriv("aes-256-gcm", key(rawKey), Buffer.from(iv, "base64url"));

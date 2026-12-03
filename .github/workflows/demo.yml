@@ -1,0 +1,48 @@
+name: Demo
+
+# Publishes the no-login demo (sample data, nothing saved) to Firebase Hosting.
+# It does nothing until the repository has the FIREBASE_PROJECT_ID variable and
+# the FIREBASE_SERVICE_ACCOUNT secret (see apps/web/src/demo/README.md).
+on:
+  push:
+    branches: [main]
+  # Every Monday, so dates like "2 hours ago" and today's date stay current.
+  schedule:
+    - cron: "17 21 * * 0"
+  workflow_dispatch:
+
+concurrency:
+  group: demo
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    if: vars.FIREBASE_PROJECT_ID != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build the demo
+        working-directory: apps/web
+        env:
+          NEXT_PUBLIC_DEMO: "1"
+          ANTHROPIC_API_KEY: demo
+          SITE_URL: https://${{ vars.FIREBASE_PROJECT_ID }}.web.app
+        run: pnpm demo:build
+      - name: Save the pages
+        working-directory: apps/web
+        env:
+          SITE_URL: https://${{ vars.FIREBASE_PROJECT_ID }}.web.app
+        run: pnpm demo:export
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: ${{ vars.FIREBASE_PROJECT_ID }}
+          channelId: live

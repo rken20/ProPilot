@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // The saved no-login demo (scripts/demo-export.mjs).
+    "demo-out/**",
   ]),
   // One-off Node scripts run by hand (not part of the app) use require().
   {

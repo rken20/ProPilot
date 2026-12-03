@@ -6,6 +6,7 @@ import { SendHorizontal, Sparkles, X } from "lucide-react";
 import { buttonClass, cx } from "@/components/ui";
 import type { AgentTurn } from "@/lib/agent-assistant";
 import { askAgentAssistant } from "./assistant-actions";
+import { DEMO } from "@/lib/demo";
 
 const SUGGESTIONS: Array<[english: string, taglish: string]> = [
   ["Which leads haven't been contacted yet?", "Aling leads ang hindi pa nakokontak?"],
@@ -45,7 +46,12 @@ export function AgentAssistant() {
     setText("");
     setBusy(true);
     setError(null);
-    const r = await askAgentAssistant(next);
+    const r = await askAgentAssistant(next).catch(() => ({
+      reply: undefined,
+      error: DEMO
+        ? say("The assistant is switched off in this demo.", "Naka-off ang assistant sa demo na ito.")
+        : say("Couldn't reach the server. Check your connection and try again.", "Hindi maabot ang server. I-check ang connection mo at subukan ulit."),
+    }));
     setBusy(false);
     if (r.reply) setTurns([...next, { role: "assistant", content: r.reply }]);
     else {

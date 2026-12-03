@@ -1,5 +1,6 @@
 import "server-only";
 import { usernameOf } from "./username-login";
+import { DEMO } from "@/lib/demo";
 
 /**
  * Transactional email. Uses Resend when RESEND_API_KEY is set, otherwise SMTP
@@ -10,6 +11,7 @@ export type Email = { to: string[]; subject: string; text: string; html: string;
 export type SendResult = { sent: boolean; reason?: string };
 
 export function emailProvider(): "resend" | "smtp" | null {
+  if (DEMO) return "resend"; // Shown as set up in the no-login demo; sendEmail below never sends there.
   if (process.env.RESEND_API_KEY) return "resend";
   if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) return "smtp";
   return null;
@@ -20,6 +22,7 @@ function fromAddress(): string {
 }
 
 export async function sendEmail(email: Email, fetchImpl: typeof fetch = fetch): Promise<SendResult> {
+  if (DEMO) return { sent: false, reason: "demo" };
   // Username accounts sit under a made-up address with no inbox: nothing is sent there.
   const to = [...new Set(email.to.filter((a) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a) && !usernameOf(a)))];
   if (!to.length) return { sent: false, reason: "no recipients" };

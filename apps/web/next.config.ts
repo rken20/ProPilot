@@ -43,6 +43,8 @@ const nextConfig: NextConfig = {
   // on request rather than using Cache Components' static shells.
   cacheComponents: false,
   poweredByHeader: false,
+  // The no-login demo is saved as plain files (scripts/demo-export.ts), where nothing can resize images on request.
+  ...(process.env.NEXT_PUBLIC_DEMO === "1" ? { images: { unoptimized: true } } : {}),
   experimental: {
     // Build from scratch every time. With the saved build cache, a deploy that
     // changed globals.css shipped the previous theme's stylesheet (20 Nov 2026).

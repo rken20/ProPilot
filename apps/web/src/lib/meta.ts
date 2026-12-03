@@ -1,4 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { DEMO } from "@/lib/demo";
+import { DEMO_META, demoGraph } from "@/demo/facebook";
 
 /**
  * Facebook Pages over the Graph API with plain fetch (no SDK). Every call takes
@@ -29,6 +31,7 @@ export type MetaConfig = {
 };
 
 export function metaConfig(env: Record<string, string | undefined> = process.env): MetaConfig | null {
+  if (DEMO && env === process.env) return DEMO_META;
   const appId = env.META_APP_ID?.trim();
   const appSecret = env.META_APP_SECRET?.trim();
   if (!appId || !appSecret || !/^\d+$/.test(appId)) return null;
@@ -64,6 +67,7 @@ export function appSecretProof(token: string, appSecret: string): string {
 const graph = (cfg: MetaConfig, path: string) => `https://graph.facebook.com/${cfg.version}/${path.replace(/^\//, "")}`;
 
 async function call<T>(f: Fetch, url: string, init?: RequestInit): Promise<T> {
+  if (DEMO) return demoGraph(url, init) as T; // The no-login demo never calls Facebook.
   const res = await f(url, { ...init, redirect: "error", signal: init?.signal ?? AbortSignal.timeout(20_000) });
   let body: unknown = null;
   try {

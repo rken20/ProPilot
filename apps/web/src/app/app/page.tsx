@@ -1,3 +1,4 @@
+import { DEMO } from "@/lib/demo";
 import { followUpsIncluded } from "@/lib/plan-rules";
 import { sayIn } from "@/lib/lang";
 import { businessLang } from "@/lib/lang-server";
@@ -261,7 +262,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app">)
   return (
     <DashboardView
       lang={lang}
-      greetingText={greeting()}
+      greetingText={DEMO ? "Welcome" : greeting()}
       dateText={longDate()}
       firstName={firstName ?? ""}
       fullName={fullName}

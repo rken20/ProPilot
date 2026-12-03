@@ -1,3 +1,4 @@
+import { DEMO } from "@/lib/demo";
 import { Alert } from "@/components/ui";
 import type { Dashboard } from "@/lib/admin-dashboard";
 import { requireSuperAdmin } from "@/lib/superadmin";
@@ -20,7 +21,7 @@ export default async function AdminDashboardPage() {
     <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
       <AdminTabs current="/admin" />
       {data ? (
-        <DashboardView d={data as Dashboard} now={new Date()} greetingText={greeting()} dateText={longDate()} name={(me?.full_name as string | undefined)?.trim() ?? ""} />
+        <DashboardView d={data as Dashboard} now={new Date()} greetingText={DEMO ? "Welcome" : greeting()} dateText={longDate()} name={(me?.full_name as string | undefined)?.trim() ?? ""} />
       ) : (
         <Alert>The dashboard couldn&apos;t load its numbers. Try again in a minute.</Alert>
       )}

@@ -10,6 +10,8 @@ import { Logo } from "@/components/logo";
 import { buttonClass } from "@/components/ui";
 import { getUser, homePathFor } from "@/lib/auth";
 import { env } from "@/lib/env";
+import { DEMO } from "@/lib/demo";
+import { DemoStart } from "@/demo/start";
 import { Icon3d, type Icon3dName } from "@/components/icon-3d";
 import { HeroChat } from "./_home/hero-chat";
 import { PlanCards } from "./_home/plan-cards";
@@ -29,6 +31,7 @@ const FACTS: Array<{ icon: LucideIcon; circle: string; tile: string; label: stri
 ];
 
 export default async function Home() {
+  if (DEMO) return <DemoStart />; // The no-login demo opens on its own start page.
   const configured = env.isConfigured();
   if (configured && (await getUser())) redirect(await homePathFor());
   const lang = await siteLang();

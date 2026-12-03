@@ -1,4 +1,11 @@
 /** Property photo helpers shared by server and browser code. */
+import { DEMO } from "@/lib/demo";
+
+/** The demo's sample listings point at the stock photos in public/images: `…/2-condo-living-1040.webp`. */
+function demoPhoto(path: string): string | null {
+  const stock = /^\d+-(.+\.webp)$/.exec(path.split("/").pop() ?? "")?.[1];
+  return stock ? `/images/${stock}` : null;
+}
 
 export const MEDIA_BUCKET = "property-media";
 export const MAX_PHOTOS = 20;
@@ -9,6 +16,7 @@ export const THUMB_EDGE = 480; // longest edge of the list thumbnail
 /** Public URL for a stored photo path. */
 export function mediaUrl(path: string | null | undefined): string | null {
   if (!path) return null;
+  if (DEMO) return demoPhoto(path);
   const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
   if (!base) return null;
   const encoded = path.split("/").map(encodeURIComponent).join("/");
@@ -43,6 +51,7 @@ export function avatarPath(userId: string, id: string): string {
 /** Public URL for a stored profile photo. */
 export function avatarUrl(path: string | null | undefined): string | null {
   if (!path) return null;
+  if (DEMO) return null;
   const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
   if (!base) return null;
   return `${base}/storage/v1/object/public/${AVATAR_BUCKET}/${path.split("/").map(encodeURIComponent).join("/")}`;
