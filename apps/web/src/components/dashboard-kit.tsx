@@ -118,7 +118,24 @@ export function Row({ href, icon, title, detail, when }: { href?: string; icon: 
 }
 
 /** A colored shortcut tile. Without `href` it's something that isn't ready yet, so it can't be pressed. */
-export function Action({ href, icon: Icon, tone, label, note, className: extra }: { href?: string; icon: LucideIcon; tone: string; label: string; note?: string; className?: string }) {
+export function Action({
+  href,
+  icon: Icon,
+  tone,
+  label,
+  note,
+  className: extra,
+  tour,
+}: {
+  href?: string;
+  icon: LucideIcon;
+  tone: string;
+  label: string;
+  note?: string;
+  className?: string;
+  /** What the in-app tour points at (data-tour). */
+  tour?: string;
+}) {
   const className = cx(
     "flex min-h-16 flex-col justify-center gap-2 rounded-2xl bg-gradient-to-br p-3.5 text-sm leading-tight font-bold text-white sm:flex-row sm:items-center sm:justify-start sm:gap-3",
     tone,
@@ -135,11 +152,11 @@ export function Action({ href, icon: Icon, tone, label, note, className: extra }
     </>
   );
   return href ? (
-    <Link href={href} className={className}>
+    <Link href={href} className={className} data-tour={tour}>
       {body}
     </Link>
   ) : (
-    <div className={className} aria-disabled="true">
+    <div className={className} aria-disabled="true" data-tour={tour}>
       {body}
     </div>
   );

@@ -1,6 +1,6 @@
 import { appSay } from "@/lib/lang-server";
 import { revalidatePath } from "next/cache";
-import { Card, Field, IconTitle, Input, PageHeader } from "@/components/ui";
+import { Card, Field, IconTitle, Input, PageHeader, buttonClass } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { requireUser } from "@/lib/auth";
 import { str } from "@/lib/form";
@@ -57,6 +57,17 @@ export default async function AccountPage() {
             Change password
           </Link>
         </p>
+      </Card>
+      <Card className="mt-6 flex max-w-xl flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="font-medium">{say("Take the tour", "Ang tour")}</p>
+          <p className="mt-0.5 text-sm text-muted">
+            {say("A quick look at the app and what your plan includes.", "Mabilis na silip sa app at sa kasama sa plan mo.")}
+          </p>
+        </div>
+        <Link href="/app?tour=1" className={buttonClass("secondary")}>
+          {say("Take the tour again", "Ulitin ang tour")}
+        </Link>
       </Card>
       <InstallCard className="mt-6 max-w-xl" />
       {/* On computers these two live in the sidebar. */}

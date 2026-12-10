@@ -1,3 +1,6 @@
+import { Tour } from "@/components/tour";
+import { toursDue, tourSteps } from "@/lib/tour";
+import { markToursSeen } from "./tour-actions";
 import { DEMO } from "@/lib/demo";
 import { followUpsIncluded } from "@/lib/plan-rules";
 import { sayIn } from "@/lib/lang";
@@ -255,11 +258,29 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app">)
   const recent = activity.slice(0, 5);
 
   // The name and photo from the Account page, for the corner of the greeting.
-  const { data: profile } = user ? await supabase.from("profiles").select("full_name, avatar_path").eq("id", user.id).maybeSingle() : { data: null };
+  const { data: profile } = user ? await supabase.from("profiles").select("full_name, avatar_path, tours_seen").eq("id", user.id).maybeSingle() : { data: null };
   const fullName = profile?.full_name || String(user?.user_metadata?.full_name ?? "");
   const firstName = fullName.split(" ")[0];
 
+  // The in-app tour: the first-time tour once, then what each new plan adds. "?tour=1" replays it (Account page).
+  const replay = sp.tour === "1";
+  const due = toursDue(plan.code, (profile?.tours_seen as string[] | null) ?? [], replay);
+  const tour = tourSteps(
+    due,
+    { firstName: firstName ?? "", plan, canManage: can(biz.role, "team.invite"), canAddProperty: can(biz.role, "property.create") },
+    say,
+  );
+  const tourKeys = [...(due.welcome ? ["welcome"] : []), ...due.tiers];
+
   return (
+    <>
+    {tour.length && user ? (
+      <Tour
+        steps={tour}
+        onDone={markToursSeen.bind(null, tourKeys)}
+        sessionKey={replay ? `pp-tour-replay-${new Date().getTime()}` : `pp-tour-${tourKeys.join("-")}`}
+      />
+    ) : null}
     <DashboardView
       lang={lang}
       greetingText={DEMO ? "Welcome" : greeting()}
@@ -301,6 +322,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app">)
       floorsNeeded={floorIds.length ? { count: floorIds.length, href: floorIds.length === 1 ? `/app/properties/${floorIds[0]}#ai-negotiation` : "/app/properties" } : null}
       recent={recent}
     />
+    </>
   );
 }
 

@@ -95,7 +95,7 @@ export function AppShell({ current, memberships, fullName, avatarUrl = null, ite
               </Link>
             </div>
           </div>
-          <Link href="/get-app" className="mt-3 flex items-center gap-2 px-2 text-sm text-white/60 hover:text-white">
+          <Link href="/get-app" data-tour="get-app" className="mt-3 flex items-center gap-2 px-2 text-sm text-white/60 hover:text-white">
             <Smartphone className="size-4" aria-hidden /> Get the app
           </Link>
           <ThemeToggle className="mt-3 flex items-center px-2 text-sm text-white/60 hover:text-white" />

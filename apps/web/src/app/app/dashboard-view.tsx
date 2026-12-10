@@ -452,15 +452,16 @@ export function DashboardView({
 
         <Panel className={performance ? "xl:col-span-2" : "xl:col-span-5"} icon={<Rocket className="size-5" aria-hidden />} title="Quick Actions">
           <div className="grid flex-1 auto-rows-fr grid-cols-2 gap-2.5 p-3.5">
-            <Action href="/app/pricing" icon={PhilippinePeso} tone="from-[#1a4bb0] to-[#0c2563]" label="Pricing Advisor" note={pricingAdvisor ? undefined : "Agency plan"} />
+            <Action href="/app/pricing" icon={PhilippinePeso} tone="from-[#1a4bb0] to-[#0c2563]" label="Pricing Advisor" note={pricingAdvisor ? undefined : "Agency plan"} tour="pricing" />
             <Action
               href={canCreateProperty ? "/app/properties/new" : "/app/properties"}
               icon={canCreateProperty ? Plus : Home}
               tone="from-[#0e97a9] to-[#0a7183]"
               label={canCreateProperty ? "Add a Property" : "Open Properties"}
+              tour="add-property"
             />
-            <Action href="/app/marketing" icon={Megaphone} tone="from-[#2f7af5] to-[#1a5fe0]" label="Marketing Agent" />
-            <Action href="/app/follow-ups" icon={MessageCircleHeart} tone="from-[#12a356] to-[#0b7a3f]" label="Follow-up Assistant" note={followUps ? undefined : "Pro plan"} />
+            <Action href="/app/marketing" icon={Megaphone} tone="from-[#2f7af5] to-[#1a5fe0]" label="Marketing Agent" tour="marketing" />
+            <Action href="/app/follow-ups" icon={MessageCircleHeart} tone="from-[#12a356] to-[#0b7a3f]" label="Follow-up Assistant" note={followUps ? undefined : "Pro plan"} tour="follow-ups" />
             <Action
               href={performance ? "/app/reports" : "/app/pipeline"}
               icon={BarChart3}

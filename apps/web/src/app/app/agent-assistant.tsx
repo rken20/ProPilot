@@ -70,6 +70,7 @@ export function AgentAssistant() {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-controls="ask-propilot"
+        data-tour="ask"
         className={cx(
           "fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] right-4 z-40 inline-flex lg:bottom-5 lg:right-5 items-center gap-2 rounded-full bg-brand-900 px-4 py-3 text-sm font-semibold text-white shadow-[var(--shadow-lift)] transition-[transform,background-color] duration-200 hover:bg-brand-700 active:scale-95",
           open && "max-sm:hidden",

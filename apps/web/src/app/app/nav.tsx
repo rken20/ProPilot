@@ -36,6 +36,7 @@ export function Nav({ items, variant = "side" }: { items: NavItem[]; variant?: "
               <li key={item.href}>
                 <Link
                   href={item.href}
+                  data-tour={`nav-${item.icon}`}
                   aria-current={active ? "page" : undefined}
                   className="pp-tab flex flex-col items-center gap-0.5 px-1 pb-1.5 pt-2 text-[11px] leading-tight"
                 >
@@ -68,6 +69,7 @@ export function Nav({ items, variant = "side" }: { items: NavItem[]; variant?: "
           <Link
             key={item.href}
             href={item.href}
+            data-tour={`nav-${item.icon}`}
             aria-current={active ? "page" : undefined}
             className={cx(
               "pp-bounce flex shrink-0 items-center gap-3 rounded-2xl px-3 py-2 text-[15px] transition-[background-color,color] duration-200",
