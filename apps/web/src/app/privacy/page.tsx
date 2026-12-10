@@ -5,7 +5,7 @@ import { Logo } from "@/components/logo";
 
 export const metadata: Metadata = { title: "Privacy policy · MyHomeSeller", alternates: { canonical: "/privacy" } };
 
-const UPDATED = "2 December 2026";
+const UPDATED = "10 December 2026";
 
 /** Public privacy policy (also the URL registered with Meta and Google). */
 export default function PrivacyPage() {
@@ -43,7 +43,10 @@ export default function PrivacyPage() {
                 If you tell us what you&apos;re looking for on an inquiry form (property type, budget, preferred areas, when
                 you plan to buy and how you&apos;d pay): it goes to that business with your inquiry. If you also tick the box
                 to get match emails, we save your email, name, property type, budget, areas and payment method, together
-                with the wording you agreed to and when. We ask you to confirm from an email before using them.
+                with the wording you agreed to and when. We ask you to confirm from an email before using them. A
+                business&apos;s automated chat on Messenger can offer the same match emails: if you say yes and type your
+                email, we save the same details, the chat&apos;s offer and your reply as proof, and again ask you to confirm
+                from an email first.
               </li>
               <li>
                 Visits to a listing&apos;s public page are counted per day, with no personal data. To stop spam, we keep a
@@ -89,8 +92,9 @@ export default function PrivacyPage() {
               <li>
                 Match emails, only if you asked for them and confirmed: an automatic check compares what you&apos;re looking
                 for with public listings on MyHomeSeller and emails you the ones that fit, at most once a week. Listings from
-                sellers on a paid plan are shown first. Sellers never see your preferences or contact details from this;
-                a seller hears from you only if you send them an inquiry. Every email has a link that stops the emails and
+                the business you signed up with are shown first, then those from sellers on a paid plan. Other sellers never
+                see your preferences or contact details from this; a seller hears from you only if you send them an inquiry
+                (the business whose chat you signed up in already has that chat). Every email has a link that stops the emails and
                 deletes your preferences straight away. Otherwise we delete them after 12 months.
               </li>
               <li>

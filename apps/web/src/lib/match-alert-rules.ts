@@ -15,6 +15,18 @@ export type WantType = keyof typeof WANT_TYPES;
 export const CONSENT_TEXT =
   "I agree that MyHomeSeller saves what I'm looking for and my email, and emails me properties that fit, including ones from other sellers. I can stop anytime from any email.";
 
+/**
+ * Proof of consent for a sign-up in a chat: where and when, the wording the AI
+ * was told to offer, and the buyer's own reply. Fits the database's 600-character limit.
+ */
+export function chatConsentText(pageName: string, channel: "messenger" | "app", dateIso: string, buyerReply: string): string {
+  const where = channel === "app" ? "a MyHomeSeller chat" : "a Facebook Messenger chat";
+  const page = pageName.replace(/\s+/g, " ").trim().slice(0, 60);
+  const head = `Agreed in ${where} with "${page}" on ${dateIso.slice(0, 10)}. Offered: ${CONSENT_TEXT} Buyer replied: "`;
+  const reply = buyerReply.replace(/\s+/g, " ").trim().slice(0, Math.max(20, 600 - head.length - 1));
+  return `${head}${reply}"`.slice(0, 600);
+}
+
 /** Emails go out at most this often per buyer, with at most this many listings. */
 export const EMAIL_EVERY_DAYS = 7;
 export const MAX_PER_EMAIL = 5;
@@ -89,7 +101,8 @@ export function planRank(code: string | undefined): number {
 /**
  * The listings to email a buyer: they fit the type, budget and area the buyer
  * gave, haven't been sent before, and aren't the listing the buyer already
- * asked about. Paid sellers' listings come first, then the better fit.
+ * asked about. The business the buyer signed up with comes first (owner's
+ * decision, 10 Dec 2026), then paid sellers' listings, then the better fit.
  */
 export function pickMatches(alert: Alert, listings: AlertListing[], alreadySent: Set<string>, planOf: (businessId: string) => string | undefined, limit = MAX_PER_EMAIL): AlertListing[] {
   const facts: Facts = {
@@ -106,7 +119,7 @@ export function pickMatches(alert: Alert, listings: AlertListing[], alreadySent:
     // Never over the budget they gave.
     if (alert.budgetMaxMinor !== null && l.price_minor > alert.budgetMaxMinor) continue;
     const m = scoreMatch(l, facts);
-    if (m) scored.push({ l, rank: planRank(planOf(l.business_id)), score: m.score });
+    if (m) scored.push({ l, rank: l.business_id === alert.sourceBusinessId ? 4 : planRank(planOf(l.business_id)), score: m.score });
   }
   return scored
     .sort((a, b) => b.rank - a.rank || b.score - a.score)

@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import type Anthropic from "@anthropic-ai/sdk";
 import { describe, expect, it, vi } from "vitest";
-import { messengerReply, messengerSystemPrompt, runMessengerTool, toModelMessages, type AssistantResult, type MessengerListing } from "./messenger-assistant";
+import { checkMatchSignup, messengerReply, messengerSystemPrompt, runMessengerTool, toModelMessages, type AssistantResult, type MessengerListing } from "./messenger-assistant";
 import { parseWebhook, verifyWebhookSignature } from "./meta";
 import type { Floor, NegotiationContext, PriorOffer } from "./negotiation";
 
@@ -297,5 +297,50 @@ describe("messengerReply", () => {
     });
     expect(create.mock.calls[3]![0].system[0].text).toBe(create.mock.calls[0]![0].system[0].text);
     expect(create.mock.calls[3]![0].system[1].text).toContain("They started this chat from the listing");
+  });
+});
+
+describe("match emails offered in the chat", () => {
+  const said = ["Looking for a house in Jaro, up to 6M", "Sige, ana.cruz@example.test po"];
+  const good = { email: "Ana.Cruz@example.test", name: "Ana", property_types: ["house_and_lot"], budget_max_php: 6_000_000, areas: ["Jaro"], financing: "pagibig" };
+
+  it("signs up only an email the buyer typed in the chat, with enough to match on", () => {
+    const r = checkMatchSignup(good, said);
+    expect(r).toEqual({
+      signup: {
+        email: "ana.cruz@example.test",
+        name: "Ana",
+        wants: { types: ["house_and_lot"], budgetMaxMinor: 600_000_000, areas: ["Jaro"], timeline: null, financing: "pagibig", consent: true },
+        buyerReply: "Sige, ana.cruz@example.test po",
+      },
+    });
+    // An address the buyer never typed (made up, or from a listing's text) is refused.
+    expect(checkMatchSignup({ ...good, email: "someone@else.test" }, said)).toHaveProperty("error");
+    expect(checkMatchSignup({ ...good, email: "not an email" }, said)).toHaveProperty("error");
+    // One fact isn't enough to match on.
+    expect(checkMatchSignup({ email: good.email, areas: ["Jaro"] }, said)).toHaveProperty("error");
+  });
+
+  it("records one sign-up a turn and tells the AI not to claim it's done", () => {
+    const result: AssistantResult = { reply: "" };
+    const out = JSON.parse(runMessengerTool([listing], "sign_up_for_matches", good, result, undefined, said));
+    expect(out.next).toContain("nothing is sent until they do");
+    expect(result.matchSignup?.email).toBe("ana.cruz@example.test");
+    const refused: AssistantResult = { reply: "" };
+    expect(JSON.parse(runMessengerTool([listing], "sign_up_for_matches", good, refused, undefined, ["hi"]))).toHaveProperty("error");
+    expect(refused.matchSignup).toBeUndefined();
+  });
+
+  it("offers the tool and the rule only when match emails are on", async () => {
+    const create = vi.fn().mockResolvedValue({ stop_reason: "end_turn", content: [{ type: "text", text: "Hi!" }] });
+    const ctx = { pageName: "Sample Realty", listings: [listing], history: [{ from: "buyer" as const, text: "Hi" }], today: "2026-12-10" };
+    await messengerReply({ messages: { create } } as unknown as Anthropic, "m", ctx);
+    await messengerReply({ messages: { create } } as unknown as Anthropic, "m", { ...ctx, matchEmails: true });
+    const names = (n: number) => create.mock.calls[n]![0].tools.map((t: { name: string }) => t.name);
+    expect(names(0)).not.toContain("sign_up_for_matches");
+    expect(names(1)).toContain("sign_up_for_matches");
+    expect(create.mock.calls[0]![0].system[0].text).not.toContain("Match emails:");
+    expect(create.mock.calls[1]![0].system[0].text).toContain("offer once in this conversation");
+    expect(create.mock.calls[1]![0].system[0].text).toContain("from this business first");
   });
 });

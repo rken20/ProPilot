@@ -243,6 +243,16 @@ describe("agent tasks, runs and settings", () => {
     );
   });
 
+  it("offers match emails in the chat by default, and only owners and admins can switch it off", async () => {
+    const before = await db.query<{ offer_match_emails: boolean }>(`select offer_match_emails from public.agent_settings where business_id = $1`, [biz]);
+    expect(before.rows[0]?.offer_match_emails).toBe(true);
+    const agentTry = await as(db, AGENT, () => db.query(`update public.agent_settings set offer_match_emails = false, updated_by = $1 returning 1`, [AGENT]));
+    expect(agentTry.rows).toHaveLength(0);
+    await as(db, OWNER, () => db.query(`update public.agent_settings set offer_match_emails = false, updated_by = $1`, [OWNER]));
+    const after = await as(db, AGENT, () => db.query<{ offer_match_emails: boolean }>(`select offer_match_emails from public.agent_settings where business_id = $1`, [biz]));
+    expect(after.rows[0]?.offer_match_emails).toBe(false);
+  });
+
   it("keeps the cleanup function for the server", async () => {
     await expect(as(db, OWNER, () => db.query(`select public.prune_pipeline()`))).rejects.toThrow(/permission denied/);
     await db.query(`select public.prune_pipeline()`);

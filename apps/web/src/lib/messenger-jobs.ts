@@ -13,6 +13,9 @@ import {
 import { OFFERS_PER_LISTING_PER_DAY, dealHoldReply } from "./negotiation";
 import type { NegotiationContext, PriorOffer } from "./negotiation";
 import { formatPeso } from "./money";
+import { chatConsentText } from "./match-alert-rules";
+import { matchAlertsOn, saveAlert } from "./match-alerts";
+import { sayIn } from "./lang";
 import {
   GraphError,
   messengerName,
@@ -195,6 +198,9 @@ export type Turn2 = {
   language: "taglish" | "english";
   /** Set by commitDeals: the deal recorded this turn, or why one couldn't be. */
   deal?: { agreed?: { amount: string; listing: MessengerListing; ref: string }; clash?: string };
+  channel?: Channel;
+  /** The listing the chat started from, if any: left out of the buyer's match emails. */
+  focusListingId?: string | null;
 };
 
 /**
@@ -267,7 +273,7 @@ export async function aiTurn(admin: Admin, conv: ConvRef, opts: { name: string; 
         .limit(40),
       admin
         .from("agent_settings")
-        .select("chat_language")
+        .select("chat_language, offer_match_emails")
         .eq("business_id", conv.business_id)
         .maybeSingle(),
     ]);
@@ -310,12 +316,14 @@ export async function aiTurn(admin: Admin, conv: ConvRef, opts: { name: string; 
     focusListingId: conv.property_id,
     language: settings?.chat_language === "english" ? "english" : "taglish",
     negotiation,
+    // Match emails need working email, and the business can switch the offer off (Settings, AI agents).
+    matchEmails: matchAlertsOn() && settings?.offer_match_emails !== false,
   });
 
   // A takeover may have happened while the AI was writing; don't talk over a person.
   const { data: again } = await admin.from("messenger_conversations").select("mode").eq("id", conv.id).single();
   if (again?.mode !== "ai") return null;
-  return { result, props: listings, language: settings?.chat_language === "english" ? "english" : "taglish" };
+  return { result, props: listings, language: settings?.chat_language === "english" ? "english" : "taglish", channel: opts.channel, focusListingId: conv.property_id };
 }
 
 /** After the reply is delivered: record a viewing request or handover, and email the team about it. */
@@ -376,6 +384,24 @@ export async function applyTurn(
     });
   }
   await admin.from("messenger_conversations").update(updates).eq("id", conversationId);
+
+  // The buyer said yes to match emails: save it unconfirmed and email them a link to confirm. Nothing is matched before they do.
+  if (result.matchSignup) {
+    const s = result.matchSignup;
+    await saveAlert(
+      admin,
+      opts.appOrigin,
+      {
+        email: s.email,
+        name: s.name,
+        wants: s.wants,
+        businessId,
+        propertyId: turn.focusListingId ?? null,
+        consentText: chatConsentText(opts.sourceName, turn.channel ?? "messenger", new Date().toISOString(), s.buyerReply),
+      },
+      sayIn(turn.language),
+    ).catch((e) => log("match-signup", e));
+  }
 
   if (pending) {
     await alertTeam(admin, businessId, {

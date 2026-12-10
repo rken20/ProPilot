@@ -20,7 +20,20 @@ export function RunNow() {
   );
 }
 
-export function AgentSettingsForm({ enabled, followUpDays, chatLanguage }: { enabled: boolean; followUpDays: number; chatLanguage: "taglish" | "english" }) {
+export function AgentSettingsForm({
+  enabled,
+  followUpDays,
+  chatLanguage,
+  offerMatchEmails,
+  emailReady,
+}: {
+  enabled: boolean;
+  followUpDays: number;
+  chatLanguage: "taglish" | "english";
+  offerMatchEmails: boolean;
+  /** Match emails need working email; until then the switch is saved but does nothing. */
+  emailReady: boolean;
+}) {
   const [state, action] = useActionState<SettingsState, FormData>(saveAgentSettings, {});
   const say = useSay();
   return (
@@ -69,6 +82,21 @@ export function AgentSettingsForm({ enabled, followUpDays, chatLanguage }: { ena
           )}
         </p>
       </div>
+      <label className="flex items-start gap-3 text-sm">
+        <input type="checkbox" name="offerMatchEmails" defaultChecked={offerMatchEmails} className="mt-0.5 size-4 accent-[var(--color-brand-600)]" />
+        <span>
+          <span className="font-medium">Offer match emails in chats</span>
+          <span className="block text-muted">
+            {say(
+              "When a buyer says what they're looking for, the AI offers to email them properties that fit: yours first, then other sellers' on MyHomeSeller. They confirm from an email before anything is sent.",
+              "Kapag sinabi ng buyer ang hanap niya, ia-alok ng AI na i-email siya ng mga property na bagay: sa'yo muna, tapos ng ibang sellers sa MyHomeSeller. Kino-confirm muna nila sa email bago may ma-send.",
+            )}
+            {emailReady ? null : (
+              <span className="block">{say("Starts once MyHomeSeller's email is set up.", "Magsisimula kapag naka-set up na ang email ng MyHomeSeller.")}</span>
+            )}
+          </span>
+        </span>
+      </label>
       {state.error ? <Alert>{state.error}</Alert> : null}
       {state.saved ? <Alert tone="success">Saved.</Alert> : null}
       <SubmitButton variant="secondary" pendingText="Saving…">

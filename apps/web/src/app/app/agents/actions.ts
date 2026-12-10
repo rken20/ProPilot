@@ -145,6 +145,7 @@ export async function saveAgentSettings(_prev: SettingsState, form: FormData): P
     enabled: form.get("enabled") === "on",
     follow_up_days: days,
     chat_language: chatLanguage,
+    offer_match_emails: form.get("offerMatchEmails") === "on",
     updated_by: user.id,
     updated_at: new Date().toISOString(),
   });

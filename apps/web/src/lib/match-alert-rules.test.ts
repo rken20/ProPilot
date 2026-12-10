@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CONSENT_TEXT, lookingForNote, parseWants, pickMatches, planRank, withNote, type Alert, type AlertListing } from "./match-alert-rules";
+import { CONSENT_TEXT, chatConsentText, lookingForNote, parseWants, pickMatches, planRank, withNote, type Alert, type AlertListing } from "./match-alert-rules";
 
 const raw = { types: ["house_and_lot"], budget: "5,000,000", areas: "Pavia, Santa Barbara", timeline: "1_3_months", financing: "pagibig", consent: true, email: "ana@example.test" };
 
@@ -50,8 +50,25 @@ describe("which listings a buyer is emailed", () => {
   const plans: Record<string, string> = { agencyBiz: "agency", proBiz: "pro", basicBiz: "basic" };
   const planOf = (b: string) => plans[b];
 
+  it("puts the business the buyer signed up with first, ahead of paid sellers", () => {
+    const viaChat: Alert = { ...alert, sourceBusinessId: "basicBiz", sourcePropertyId: null };
+    const picked = pickMatches(viaChat, [house("g", "agencyBiz"), house("own", "basicBiz"), house("p", "proBiz")], new Set(), planOf);
+    expect(picked.map((l) => l.id)).toEqual(["own", "g", "p"]);
+  });
+
+  it("keeps a chat sign-up's proof of consent: where, when, the offer and the buyer's own words, within 600 characters", () => {
+    const text = chatConsentText("Sample Realty", "messenger", "2026-12-10T06:00:00Z", "Yes please! ana@example.test");
+    expect(text).toContain('Facebook Messenger chat with "Sample Realty" on 2026-12-10');
+    expect(text).toContain(CONSENT_TEXT);
+    expect(text).toContain('Buyer replied: "Yes please! ana@example.test"');
+    const long = chatConsentText("A".repeat(200), "app", "2026-12-10", "word ".repeat(400));
+    expect(long.length).toBeLessThanOrEqual(600);
+    expect(long.length).toBeGreaterThanOrEqual(20);
+  });
+
   it("puts paid sellers first: Agency, Pro, Basic, then Free", () => {
-    const picked = pickMatches(alert, [house("f", "free"), house("b", "basicBiz"), house("g", "agencyBiz"), house("p", "proBiz")], new Set(), planOf);
+    // Signed up somewhere else, so no business gets the head start.
+    const picked = pickMatches({ ...alert, sourceBusinessId: "elsewhere" }, [house("f", "free"), house("b", "basicBiz"), house("g", "agencyBiz"), house("p", "proBiz")], new Set(), planOf);
     expect(picked.map((l) => l.id)).toEqual(["g", "p", "b", "f"]);
     expect([planRank("agency"), planRank("pro"), planRank("basic"), planRank("free"), planRank(undefined)]).toEqual([3, 2, 1, 0, 0]);
   });

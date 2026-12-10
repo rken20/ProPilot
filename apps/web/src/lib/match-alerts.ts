@@ -49,7 +49,15 @@ const button = (url: string, label: string) =>
 export async function saveAlert(
   admin: SupabaseClient,
   origin: string,
-  input: { email: string; name: string; wants: Wants; businessId: string; propertyId: string },
+  input: {
+    email: string;
+    name: string;
+    wants: Wants;
+    businessId: string;
+    propertyId: string | null;
+    /** Proof of consent when it wasn't the form's tick box (a chat). Defaults to the form's wording. */
+    consentText?: string;
+  },
   /** The language of the page the buyer signed up on. */
   say: Say = (english) => english,
 ): Promise<boolean> {
@@ -62,19 +70,28 @@ export async function saveAlert(
     .is("confirmed_at", null)
     .gte("created_at", new Date(Date.now() - 86_400_000).toISOString());
   if ((count ?? 0) >= 2) return false;
+  // Already getting match emails at this address: don't make a second list.
+  if (input.consentText) {
+    const { count: live } = await admin
+      .from("match_alerts")
+      .select("id", { count: "exact", head: true })
+      .eq("email", input.email)
+      .not("confirmed_at", "is", null);
+    if ((live ?? 0) > 0) return false;
+  }
 
   const { data: row, error } = await admin
     .from("match_alerts")
     .insert({
       email: input.email,
-      name: input.name.slice(0, 120),
+      name: input.name.slice(0, 120) || null,
       budget_max_minor: input.wants.budgetMaxMinor,
       areas: input.wants.areas,
       property_types: input.wants.types,
       financing: input.wants.financing,
       source_business_id: input.businessId,
       source_property_id: input.propertyId,
-      consent_text: CONSENT_TEXT,
+      consent_text: (input.consentText ?? CONSENT_TEXT).slice(0, 600),
     })
     .select("id")
     .single();
@@ -84,8 +101,8 @@ export async function saveAlert(
   const subject = "Confirm your property match emails";
   const lines = [
     say(
-      `Hi ${input.name}, you asked MyHomeSeller to email you properties that fit what you're looking for.`,
-      `Hi ${input.name}, hiniling mo sa MyHomeSeller na i-email ka ng mga property na bagay sa hanap mo.`,
+      `Hi${input.name ? ` ${input.name}` : ""}, you asked MyHomeSeller to email you properties that fit what you're looking for.`,
+      `Hi${input.name ? ` ${input.name}` : ""}, hiniling mo sa MyHomeSeller na i-email ka ng mga property na bagay sa hanap mo.`,
     ),
     say("Please confirm it was you. We won't send anything until you do.", "Paki-confirm na ikaw nga ito. Wala kaming ise-send hangga't hindi mo kino-confirm."),
     say("If this wasn't you, ignore this email and nothing will be saved.", "Kung hindi ikaw ito, huwag pansinin ang email na ito at walang mase-save."),
