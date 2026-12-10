@@ -3,6 +3,7 @@ import {
   draftFollowUp,
   followUpPrompt,
   followUpsDue,
+  sideOf,
   templateFollowUp,
   type FollowUpLead,
 } from "./follow-up";
@@ -134,5 +135,53 @@ describe("Follow-up Assistant", () => {
       },
     } as never;
     expect(await draftFollowUp(client, "m", ctx)).toBe("Hi Maria, kumusta?");
+  });
+
+  it("puts seller leads on their own tab and buyers and investors on the other", () => {
+    expect(sideOf("seller")).toBe("seller");
+    expect(sideOf("buyer")).toBe("buyer");
+    expect(sideOf("investor")).toBe("buyer");
+    expect(sideOf(null)).toBe("buyer");
+  });
+
+  it("writes sellers a template about selling, not a viewing", () => {
+    const ctx = { leadName: "Ramon Cruz", agentName: "Ken", businessName: "Sample Realty", listingName: null };
+    const english = templateFollowUp(ctx, "english", "seller");
+    expect(english).toContain("still planning to sell your property");
+    expect(english).not.toMatch(/viewing/i);
+    expect(templateFollowUp(ctx, "taglish", "seller")).toContain("ibenta ang property mo");
+    expect(templateFollowUp({ ...ctx, listingName: "3BR House in Jaro" }, "english", "seller")).toContain("about 3BR House in Jaro");
+  });
+
+  it("tells the AI a seller lead is an owner, explains the stage, and bans invented buyers", () => {
+    const { system, user } = followUpPrompt({
+      businessName: "Sample Realty",
+      agentName: "Ken",
+      lang: "english",
+      side: "seller",
+      lead: { name: "Ramon", stage: "Offer", stageKey: "offer", days: 5, nextStep: null, facts: null, notes: "- Wants ₱6M, has the title" },
+      listing: null,
+      chat: null,
+    });
+    expect(system).toContain("property owner who is thinking of selling");
+    expect(system).toContain("Never invent buyers, offers, interest from buyers");
+    expect(user).toContain("Stage: Offer (agreeing the listing price and terms)");
+    expect(user).toContain("Kind: owner who may sell through the business");
+    expect(user).toContain("Wants ₱6M, has the title");
+    expect(user).not.toContain("What they want");
+  });
+
+  it("keeps the buyer prompt for buyers, with the team's notes", () => {
+    const { system, user } = followUpPrompt({
+      businessName: "Sample Realty",
+      agentName: "Ken",
+      lang: "english",
+      lead: { name: "Bea", stage: "Viewing", days: 4, nextStep: null, facts: "budget up to ₱5,000,000", notes: null },
+      listing: null,
+      chat: null,
+    });
+    expect(system).toContain("possible times for a viewing");
+    expect(user).toContain("What they want: budget up to ₱5,000,000\n</lead>");
+    expect(user).toContain("(no notes)");
   });
 });

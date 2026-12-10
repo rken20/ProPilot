@@ -5,7 +5,7 @@ import { can } from "@propilot/shared";
 import { revalidatePath } from "next/cache";
 import { getProfile, requireBusiness, requireUser } from "@/lib/auth";
 import { FACT_COLUMNS, factsOf } from "@/lib/buyer-finder";
-import { draftFollowUp, templateFollowUp } from "@/lib/follow-up";
+import { draftFollowUp, sideOf, templateFollowUp } from "@/lib/follow-up";
 import { appSay, businessLang } from "@/lib/lang-server";
 import { DEFAULT_MODEL } from "@/lib/listing-assistant";
 import { formatPeso } from "@/lib/money";
@@ -31,7 +31,7 @@ async function ownLead(id: string) {
   const { data } = await supabase
     .from("prospects")
     .select(
-      `id, name, stage, property_id, last_activity_at, next_step, ${FACT_COLUMNS}`,
+      `id, name, kind, stage, property_id, last_activity_at, next_step, ${FACT_COLUMNS}`,
     )
     .eq("id", id)
     .eq("business_id", biz.businessId)
@@ -68,7 +68,8 @@ export async function writeFollowUp(prospectId: string): Promise<DraftResult> {
   if (!found)
     return { error: say("Lead not found.", "Hindi makita ang lead.") };
   const { biz, supabase, lead } = found;
-  const [lang, profile, listingRes, convRes, aiOn] = await Promise.all([
+  const side = sideOf(lead.kind as string | null);
+  const [lang, profile, listingRes, convRes, aiOn, notesRes] = await Promise.all([
     businessLang(biz.businessId),
     getProfile(),
     lead.property_id
@@ -90,8 +91,23 @@ export async function writeFollowUp(prospectId: string): Promise<DraftResult> {
       .limit(1)
       .maybeSingle(),
     aiEnabled(biz.businessId),
+    // The team's latest notes: for a seller lead they are often all there is to go on.
+    supabase
+      .from("prospect_events")
+      .select("body")
+      .eq("prospect_id", prospectId)
+      .eq("business_id", biz.businessId)
+      .eq("kind", "note")
+      .order("created_at", { ascending: false })
+      .limit(3),
   ]);
   const listing = listingRes.data;
+  const notes = (notesRes.data ?? [])
+    .map((n) => String(n.body ?? "").trim().slice(0, 400))
+    .filter(Boolean)
+    .reverse()
+    .map((n) => `- ${n}`)
+    .join("\n");
   const agentName = (profile?.full_name ?? "").trim().split(/\s+/)[0] ?? "";
   const template = () => ({
     text: templateFollowUp(
@@ -102,6 +118,7 @@ export async function writeFollowUp(prospectId: string): Promise<DraftResult> {
         listingName: (listing?.name as string | undefined) ?? null,
       },
       lang,
+      side,
     ),
     byAi: false,
   });
@@ -143,12 +160,15 @@ export async function writeFollowUp(prospectId: string): Promise<DraftResult> {
         businessName: biz.businessName,
         agentName,
         lang,
+        side,
         lead: {
           name: lead.name as string | null,
           stage: STAGE_INFO[lead.stage as Stage]?.label ?? String(lead.stage),
+          stageKey: String(lead.stage),
           days: daysSince(lead.last_activity_at as string, new Date()),
           nextStep: (lead.next_step as string | null) ?? null,
-          facts: factsLine(lead),
+          facts: side === "buyer" ? factsLine(lead) : null,
+          notes: notes || null,
         },
         listing: listing
           ? [

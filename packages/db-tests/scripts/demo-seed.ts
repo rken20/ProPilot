@@ -283,6 +283,18 @@ const lead = async (name: string) => {
   if (!row) throw new Error(`no lead called ${name}; have: ${(await q<{ name: string; source: string }>(`select name, source from public.prospects`)).map((r) => `${r.name}/${r.source}`).join(", ")}`);
   return row.id;
 };
+// Owners who may sell through Sample Realty (seller leads), for the Follow-up Assistant's Sellers tab.
+for (const [name, phone, stage, quiet, note] of [
+  ["Teresa Villa", "0917 555 0141", "qualified", 5, "Owns a 4BR house in Molo, inherited. Wants about ₱8M. Has the title; tax declaration still with her brother."],
+  ["Arnel Pascual", "0917 555 0142", "inquiry", 4, "Asked what we charge to sell his lot in Oton. Sent him our listing steps."],
+] as const) {
+  const made = await one<{ id: string }>(
+    `insert into public.prospects (business_id, name, phone, kind, source, stage, assigned_to, created_by, last_activity_at, created_at)
+     values ($1, $2, $3, 'seller', 'manual', $4, $5, $5, now() - make_interval(days => $6::int), now() - make_interval(days => $6::int + 3)) returning id`,
+    [SAMPLE, name, phone, stage, MARIA, quiet],
+  );
+  await q(`insert into public.prospect_events (business_id, prospect_id, kind, body, actor, created_at) values ($1, $2, 'note', $3, $4, now() - make_interval(days => $5::int))`, [SAMPLE, made.id, note, MARIA, quiet]);
+}
 await q(`insert into public.prospect_events (business_id, prospect_id, kind, body, actor, created_at) values ($1, $2, 'note', 'Called. Husband prefers Saturday at 10 AM.', $3, now() - interval '50 minutes')`, [SAMPLE, await lead("Ana Villanueva"), MARIA]);
 await q(`insert into public.prospect_events (business_id, prospect_id, kind, body, actor, created_at) values ($1, $2, 'note', 'Paid the ₱50,000 reservation fee by bank transfer.', $3, now() - interval '2 days')`, [SAMPLE, await lead("Leo Garcia"), MARIA]);
 await q(`insert into public.listing_matches (business_id, property_id, prospect_id, matched_by, score) values ($1, $2, $3, $4, 88), ($1, $2, $5, $4, 74)`, [SAMPLE, id(101), await lead("Rico Bautista"), MARIA, await lead("Dr. Ben Chua")]).catch((e) => console.warn("listing_matches:", String(e.message)));

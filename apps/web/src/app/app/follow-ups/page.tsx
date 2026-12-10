@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { can } from "@propilot/shared";
 import { redirect } from "next/navigation";
-import { EmptyState, PageHeader, buttonClass } from "@/components/ui";
+import { EmptyState, PageHeader, buttonClass, cx } from "@/components/ui";
 import { requireBusiness } from "@/lib/auth";
-import { followUpsDue } from "@/lib/follow-up";
+import { followUpsDue, sideOf, type FollowUpSide } from "@/lib/follow-up";
 import { appSay } from "@/lib/lang-server";
 import { OPEN_STAGES, STAGE_INFO, type Stage } from "@/lib/pipeline";
 import { Icon3d } from "@/components/icon-3d";
@@ -18,7 +18,7 @@ export const metadata = { title: "Follow-up Assistant" };
 export const maxDuration = 30;
 
 /** Leads that are due a message: quiet for a few days, or with a next step whose date has come. */
-export default async function FollowUpsPage() {
+export default async function FollowUpsPage({ searchParams }: PageProps<"/app/follow-ups">) {
   const biz = await requireBusiness();
   if (!can(biz.role, "lead.viewAll") && !can(biz.role, "lead.viewAssigned"))
     redirect("/app");
@@ -74,7 +74,7 @@ export default async function FollowUpsPage() {
     supabase
       .from("prospects")
       .select(
-        "id, name, phone, stage, temperature, last_activity_at, next_step, next_step_at, property_id, properties(name)",
+        "id, name, kind, phone, stage, temperature, last_activity_at, next_step, next_step_at, property_id, properties(name)",
       )
       .eq("business_id", biz.businessId)
       .in("stage", OPEN_STAGES as unknown as string[])
@@ -83,7 +83,7 @@ export default async function FollowUpsPage() {
     aiEnabled(biz.businessId),
   ]);
   const quietDays = Number(cfg?.follow_up_days ?? 3);
-  const due = followUpsDue(
+  const allDue = followUpsDue(
     (leads ?? []).map((l) => ({
       ...l,
       name: l.name as string | null,
@@ -95,7 +95,12 @@ export default async function FollowUpsPage() {
     })),
     quietDays,
     new Date(),
-  ).slice(0, 50);
+  );
+  // Buyers (and investors) and seller leads each have their own tab and their own kind of message.
+  const side: FollowUpSide = (await searchParams).side === "sellers" ? "seller" : "buyer";
+  const count = { buyer: 0, seller: 0 };
+  for (const d of allDue) count[sideOf(d.lead.kind as string)]++;
+  const due = allDue.filter((d) => sideOf(d.lead.kind as string) === side).slice(0, 50);
 
   const ids = due.map((d) => d.lead.id as string);
   const { data: chats } = ids.length
@@ -143,6 +148,39 @@ export default async function FollowUpsPage() {
           ) : undefined
         }
       />
+      <nav aria-label={say("Buyers or sellers", "Buyers o sellers")} className="mb-5 flex w-fit max-w-full gap-1 rounded-full border border-line bg-white p-1 shadow-[var(--shadow-card)]">
+        {(
+          [
+            ["buyer", "/app/follow-ups", say("Buyers", "Buyers")],
+            ["seller", "/app/follow-ups?side=sellers", say("Sellers", "Sellers")],
+          ] as const
+        ).map(([key, href, label]) => (
+          <Link
+            key={key}
+            href={href}
+            aria-current={side === key ? "page" : undefined}
+            className={cx(
+              "flex items-center gap-2 rounded-full px-4 py-2 text-sm transition-colors",
+              side === key ? "bg-frame-1 font-bold text-white" : "font-medium text-muted hover:bg-grape-50 hover:text-ink",
+            )}
+          >
+            {label}
+            {count[key] ? (
+              <span className="rounded-full bg-brass-50 px-1.5 py-px text-xs font-semibold text-brass tabular-nums">
+                {count[key] > 99 ? "99+" : count[key]}
+              </span>
+            ) : null}
+          </Link>
+        ))}
+      </nav>
+      {side === "seller" ? (
+        <p className="mb-4 max-w-2xl text-sm text-muted">
+          {say(
+            "Owners who may sell through you: leads marked Seller on the Leads page. Their messages are about the asking price, a visit or photos, the papers and the listing agreement, not viewings.",
+            "Mga owner na posibleng magbenta sa pamamagitan mo: mga lead na naka-mark na Seller sa Leads page. Ang mga message nila ay tungkol sa asking price, pagbisita o photos, mga papeles at listing agreement, hindi viewing.",
+          )}
+        </p>
+      ) : null}
       {items.length ? (
         <FollowUpList
           items={items}
@@ -153,17 +191,26 @@ export default async function FollowUpsPage() {
         <EmptyState
           icon="party"
           tone="mint"
-          title={say("Nobody is waiting on you", "Walang naghihintay sa'yo")}
+          title={
+            side === "seller" && !count.seller
+              ? say("No sellers to follow up", "Walang seller na kailangang i-follow up")
+              : say("Nobody is waiting on you", "Walang naghihintay sa'yo")
+          }
           action={
             <Link href="/app/pipeline" className={buttonClass("secondary")}>
               Open Leads
             </Link>
           }
         >
-          {say(
-            `Every open lead has had a message or an update in the last ${quietDays} days.`,
-            `Lahat ng open lead ay may message o update nitong huling ${quietDays} araw.`,
-          )}
+          {side === "seller"
+            ? say(
+                `Every open seller lead has had a message or an update in the last ${quietDays} days. To follow up an owner here, set the lead's kind to Seller on the Leads page.`,
+                `Lahat ng open seller lead ay may message o update nitong huling ${quietDays} araw. Para lumabas dito ang isang owner, gawing Seller ang kind ng lead sa Leads page.`,
+              )
+            : say(
+                `Every open buyer lead has had a message or an update in the last ${quietDays} days.`,
+                `Lahat ng open buyer lead ay may message o update nitong huling ${quietDays} araw.`,
+              )}
         </EmptyState>
       )}
     </>
