@@ -32,6 +32,13 @@ beforeAll(async () => {
     (await db.query<{ id: string }>(`select public.create_business('Test Realty B') as id`)).rows[0]!.id,
   );
 
+  // Business A is on Agency (15 people): on Free a team is the owner alone, so nobody could be invited.
+  await db.query(
+    `insert into public.subscriptions (business_id, plan_id, current_period_start, current_period_end)
+     select $1, id, now(), now() + interval '30 days' from public.plans where code = 'agency'`,
+    [bizA],
+  );
+
   // Carl joins Business A as an agent (done server-side in the app via an invitation).
   await db.query(`insert into public.business_members (business_id, user_id, role) values ($1, $2, 'agent')`, [
     bizA,

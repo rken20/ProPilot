@@ -86,6 +86,10 @@ export async function inviteMember(_prev: FormState, form: FormData): Promise<Fo
     token_hash: tokenHash,
     invited_by: user.id,
   });
+  // The database checks the team size too (two invitations sent at the same moment both pass the check above).
+  if (error?.message.includes("team is full for its plan")) {
+    return { error: say("Your team is full for your plan. Remove someone or upgrade in Billing to invite more.", "Puno na ang team mo para sa plan mo. Mag-alis ng tao o mag-upgrade sa Billing para makapag-invite pa."), data };
+  }
   if (error) return { error: say("Couldn't create the invitation. Please try again.", "Hindi nagawa ang invitation. Paki-try ulit."), data };
 
   revalidatePath("/app/team");

@@ -27,6 +27,26 @@ export function chatConsentText(pageName: string, channel: "messenger" | "app", 
   return `${head}${reply}"`.slice(0, 600);
 }
 
+/**
+ * The name to greet a buyer by, or "" when what was typed isn't a plain name.
+ * The name is typed by a stranger and ends up in emails to an address they also
+ * typed, so it must never be able to carry a message or a link: letters only
+ * (with ' and - inside a word and a dot after an initial), five words, 40 characters.
+ */
+export function alertName(raw: string): string {
+  const name = raw.normalize("NFC").replace(/\s+/g, " ").trim();
+  if (!name || name.length > 40) return "";
+  const words = name.split(" ");
+  if (words.length > 5) return "";
+  return words.every((w) => /^\p{L}[\p{L}\p{M}]*(?:['’-][\p{L}\p{M}]+)*\.?$/u.test(w)) ? name : "";
+}
+
+/** One chat can sign up this many addresses, and one business's chats this many in a day. */
+export const SIGNUPS_PER_CHAT = 2;
+export const CHAT_SIGNUPS_PER_BUSINESS_PER_DAY = 30;
+export const chatSignupAllowed = (fromThisChat: number, fromThisBusinessToday: number) =>
+  fromThisChat < SIGNUPS_PER_CHAT && fromThisBusinessToday < CHAT_SIGNUPS_PER_BUSINESS_PER_DAY;
+
 /** Emails go out at most this often per buyer, with at most this many listings. */
 export const EMAIL_EVERY_DAYS = 7;
 export const MAX_PER_EMAIL = 5;

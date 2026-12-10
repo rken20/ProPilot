@@ -3,7 +3,7 @@ import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { emailProvider, esc, sendEmail } from "./email";
-import { CONSENT_TEXT, EMAIL_EVERY_DAYS, WANT_TYPES, pickMatches, type Alert, type AlertListing, type Wants } from "./match-alert-rules";
+import { CONSENT_TEXT, EMAIL_EVERY_DAYS, WANT_TYPES, alertName, chatSignupAllowed, pickMatches, type Alert, type AlertListing, type Wants } from "./match-alert-rules";
 import { formatPeso } from "./money";
 import { TYPE_LABEL } from "./property-labels";
 import { publicListingPath } from "./public-listing";
@@ -57,6 +57,8 @@ export async function saveAlert(
     propertyId: string | null;
     /** Proof of consent when it wasn't the form's tick box (a chat). Defaults to the form's wording. */
     consentText?: string;
+    /** The chat the sign-up was made in, when it was made in one. */
+    conversationId?: string;
   },
   /** The language of the page the buyer signed up on. */
   say: Say = (english) => english,
@@ -70,6 +72,20 @@ export async function saveAlert(
     .is("confirmed_at", null)
     .gte("created_at", new Date(Date.now() - 86_400_000).toISOString());
   if ((count ?? 0) >= 2) return false;
+  // A chat can't be used to send confirmation emails to address after address.
+  if (input.conversationId) {
+    const [chat, business] = await Promise.all([
+      admin.from("match_alerts").select("id", { count: "exact", head: true }).eq("source_conversation_id", input.conversationId),
+      admin
+        .from("match_alerts")
+        .select("id", { count: "exact", head: true })
+        .eq("source_business_id", input.businessId)
+        .not("source_conversation_id", "is", null)
+        .gte("created_at", new Date(Date.now() - 86_400_000).toISOString()),
+    ]);
+    // If either count can't be read, don't send.
+    if (chat.error || business.error || !chatSignupAllowed(chat.count ?? 0, business.count ?? 0)) return false;
+  }
   // Already getting match emails at this address: don't make a second list.
   if (input.consentText) {
     const { count: live } = await admin
@@ -84,13 +100,14 @@ export async function saveAlert(
     .from("match_alerts")
     .insert({
       email: input.email,
-      name: input.name.slice(0, 120) || null,
+      name: alertName(input.name) || null,
       budget_max_minor: input.wants.budgetMaxMinor,
       areas: input.wants.areas,
       property_types: input.wants.types,
       financing: input.wants.financing,
       source_business_id: input.businessId,
       source_property_id: input.propertyId,
+      source_conversation_id: input.conversationId ?? null,
       consent_text: (input.consentText ?? CONSENT_TEXT).slice(0, 600),
     })
     .select("id")
@@ -100,9 +117,10 @@ export async function saveAlert(
   const url = `${origin}/alerts/${alertToken(row.id as string)}`;
   const subject = "Confirm your property match emails";
   const lines = [
+    // This goes to an address nobody has confirmed yet, so it carries nothing the person signing up typed: no name.
     say(
-      `Hi${input.name ? ` ${input.name}` : ""}, you asked MyHomeSeller to email you properties that fit what you're looking for.`,
-      `Hi${input.name ? ` ${input.name}` : ""}, hiniling mo sa MyHomeSeller na i-email ka ng mga property na bagay sa hanap mo.`,
+      "Hi, someone asked MyHomeSeller to email this address properties that fit what they're looking for.",
+      "Hi, may humiling sa MyHomeSeller na i-email sa address na ito ang mga property na bagay sa hanap nila.",
     ),
     say("Please confirm it was you. We won't send anything until you do.", "Paki-confirm na ikaw nga ito. Wala kaming ise-send hangga't hindi mo kino-confirm."),
     say("If this wasn't you, ignore this email and nothing will be saved.", "Kung hindi ikaw ito, huwag pansinin ang email na ito at walang mase-save."),
@@ -206,6 +224,7 @@ export async function sendMatchEmails(admin: SupabaseClient, origin: string, now
 
       const manage = `${origin}/alerts/${alertToken(alert.id)}`;
       const subject = picks.length === 1 ? "A property that fits what you're looking for" : `${picks.length} properties that fit what you're looking for`;
+      const hello = alertName((a.name as string | null) ?? "") || "there";
       const rows = picks.map((l) => ({ title: l.name, detail: `${TYPE_LABEL[l.type as keyof typeof TYPE_LABEL] ?? l.type} · ${l.location} · ${formatPeso(l.price_minor)}`, url: `${origin}${publicListingPath(l.id)}` }));
       // Buyers don't choose a language, so these are in the app's default, Taglish.
       const why =
@@ -213,10 +232,10 @@ export async function sendMatchEmails(admin: SupabaseClient, origin: string, now
       const res = await sendEmail({
         to: [a.email as string],
         subject,
-        text: [`Hi ${a.name ?? "there"},`, "", ...rows.flatMap((r) => [r.title, r.detail, r.url, ""]), why, `Stop these emails and delete your preferences: ${manage}`].join("\n"),
+        text: [`Hi ${hello},`, "", ...rows.flatMap((r) => [r.title, r.detail, r.url, ""]), why, `Stop these emails and delete your preferences: ${manage}`].join("\n"),
         html: shell(
           subject,
-          `<p>Hi ${esc((a.name as string | null) ?? "there")},</p>${rows
+          `<p>Hi ${esc(hello)},</p>${rows
             .map((r) => `<p style="margin:14px 0"><a href="${esc(r.url)}" style="color:#124fbf;font-weight:bold">${esc(r.title)}</a><br><span style="color:#6b665d">${esc(r.detail)}</span></p>`)
             .join("")}<p style="color:#6b665d;font-size:13px">${esc(why)} <a href="${esc(manage)}" style="color:#6b665d">Stop these emails and delete my preferences</a></p>`,
         ),

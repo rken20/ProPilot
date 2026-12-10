@@ -15,6 +15,11 @@ const ERRORS: Record<string, [english: string, taglish: string]> = {
       "This invite was sent to a different email address. Log in with the invited email, or ask for a new invite.",
       "Sa ibang email address ipinadala ang invite na ito. Mag-log in gamit ang in-invite na email, o humingi ng bagong invite.",
     ],
+  "this team is full for its plan":
+    [
+      "This team is full for its plan, so you can't join yet. Ask the person who invited you to make room or upgrade, then open this link again.",
+      "Puno na ang team na ito para sa plan nila, kaya hindi ka pa makakasali. Sabihan ang nag-invite sa'yo na magbakante o mag-upgrade, tapos buksan ulit ang link na ito.",
+    ],
 };
 
 async function accept(token: string) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CONSENT_TEXT, chatConsentText, lookingForNote, parseWants, pickMatches, planRank, withNote, type Alert, type AlertListing } from "./match-alert-rules";
+import { CHAT_SIGNUPS_PER_BUSINESS_PER_DAY, CONSENT_TEXT, SIGNUPS_PER_CHAT, alertName, chatConsentText, chatSignupAllowed, lookingForNote, parseWants, pickMatches, planRank, withNote, type Alert, type AlertListing } from "./match-alert-rules";
 
 const raw = { types: ["house_and_lot"], budget: "5,000,000", areas: "Pavia, Santa Barbara", timeline: "1_3_months", financing: "pagibig", consent: true, email: "ana@example.test" };
 
@@ -91,5 +91,42 @@ describe("which listings a buyer is emailed", () => {
   it("sends at most five", () => {
     const many = Array.from({ length: 9 }, (_, i) => house(`h${i}`, "free"));
     expect(pickMatches(alert, many, new Set(), planOf)).toHaveLength(5);
+  });
+});
+
+describe("the name a buyer is greeted by", () => {
+  it("keeps real names as typed", () => {
+    for (const name of ["Maria", "Juan dela Cruz", "Ma. Teresa Villa", "José Peña", "Anne-Marie O'Neil", "Jose Rizal Jr.", "Maria Clara de los Santos"]) {
+      expect(alertName(name)).toBe(name);
+    }
+    expect(alertName("  Maria   Santos ")).toBe("Maria Santos");
+  });
+
+  it("drops anything that could carry a message or a link", () => {
+    for (const text of [
+      "Your account is locked, sign in at evil.example/login now",
+      "evil.example",
+      "https://evil.example",
+      "Maria <b>",
+      "Maria 09171234567",
+      "WIN ₱5,000!",
+      "Maria\nBcc: someone@example.test",
+      "one two three four five six",
+      "A".repeat(41),
+      "Maria@home",
+      "'; drop table",
+      "",
+    ]) {
+      expect(alertName(text)).toBe("");
+    }
+  });
+});
+
+describe("sign-ups from one chat", () => {
+  it("stop at the per-chat and per-business limits", () => {
+    expect(chatSignupAllowed(0, 0)).toBe(true);
+    expect(chatSignupAllowed(SIGNUPS_PER_CHAT - 1, CHAT_SIGNUPS_PER_BUSINESS_PER_DAY - 1)).toBe(true);
+    expect(chatSignupAllowed(SIGNUPS_PER_CHAT, 0)).toBe(false);
+    expect(chatSignupAllowed(0, CHAT_SIGNUPS_PER_BUSINESS_PER_DAY)).toBe(false);
   });
 });

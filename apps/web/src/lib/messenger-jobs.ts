@@ -398,6 +398,7 @@ export async function applyTurn(
         businessId,
         propertyId: turn.focusListingId ?? null,
         consentText: chatConsentText(opts.sourceName, turn.channel ?? "messenger", new Date().toISOString(), s.buyerReply),
+        conversationId,
       },
       sayIn(turn.language),
     ).catch((e) => log("match-signup", e));
