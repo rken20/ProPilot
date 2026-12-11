@@ -105,6 +105,29 @@ export default async function PipelinePage({ searchParams }: PageProps<"/app/pip
   ]);
   const propName = new Map((props ?? []).map((p) => [p.id, p.name]));
   const personName = new Map((people ?? []).map((p) => [p.id, p.full_name]));
+
+  // The person's latest message on each open chat lead's card, so the board says what they asked.
+  const lastSaid = new Map<string, string>();
+  const waitingChat = new Set<string>();
+  const chatLeadIds = view === "open" ? allRows.filter((r) => r.source === "messenger" || r.source === "app_chat").map((r) => r.id).slice(0, 200) : [];
+  if (chatLeadIds.length) {
+    const { data: convs } = await supabase.from("messenger_conversations").select("id, prospect_id, needs_attention").in("prospect_id", chatLeadIds);
+    const leadOf = new Map((convs ?? []).map((c) => [c.id as string, c.prospect_id as string]));
+    for (const c of convs ?? []) if (c.needs_attention) waitingChat.add(c.prospect_id as string);
+    if (leadOf.size) {
+      const { data: said } = await supabase
+        .from("messenger_messages")
+        .select("conversation_id, body, created_at")
+        .in("conversation_id", [...leadOf.keys()])
+        .eq("sender", "buyer")
+        .order("created_at", { ascending: false })
+        .limit(400);
+      for (const m of said ?? []) {
+        const lead = leadOf.get(m.conversation_id as string);
+        if (lead && !lastSaid.has(lead)) lastSaid.set(lead, m.body as string);
+      }
+    }
+  }
   const now = new Date();
   // "Needs action": a next step that's due, or an open lead that has gone quiet.
   const needsAction = (r: Row) => Boolean(r.next_step_at && new Date(r.next_step_at) <= now) || isQuiet(r, followUpDays, now);
@@ -126,7 +149,7 @@ export default async function PipelinePage({ searchParams }: PageProps<"/app/pip
     <>
       <PageHeader icon3d="handshake" tone="peach"
         title="Leads"
-        description={say("Everyone you're selling to, from first inquiry to closing. New leads from viewing requests and chats appear here on their own.", "Lahat ng binebentahan mo, mula first inquiry hanggang closing. Kusang lumalabas dito ang bagong leads mula sa viewing requests at chats.")}
+        description={say("Everyone you're selling to, from first inquiry to closing. Viewing requests and everyone who messages you on Messenger or in chat appear here on their own.", "Lahat ng binebentahan mo, mula first inquiry hanggang closing. Kusang lumalabas dito ang viewing requests at lahat ng nag-message sa Messenger o sa chat.")}
         action={
           <div className="flex flex-wrap items-center gap-2">
             {actionCount ? (
@@ -245,6 +268,12 @@ export default async function PipelinePage({ searchParams }: PageProps<"/app/pip
                               <p className="mt-0.5 truncate text-xs text-muted">{propName.get(r.property_id)}</p>
                             ) : null}
                             {r.deal_value_minor ? <p className="mt-1 text-xs font-medium tabular-nums">{formatPeso(r.deal_value_minor)}</p> : null}
+                            {lastSaid.get(r.id) ? (
+                              <p className="mt-2 rounded-md bg-zinc-50 px-2 py-1 text-xs text-ink">
+                                <span className="line-clamp-2">&ldquo;{lastSaid.get(r.id)!.slice(0, 160)}&rdquo;</span>
+                              </p>
+                            ) : null}
+                            {waitingChat.has(r.id) ? <p className="mt-1.5 text-xs font-semibold text-hot">{say("Waiting for your reply", "Naghihintay ng reply mo")}</p> : null}
                             {due ? (
                               <p className="mt-2 truncate rounded-md bg-brass-50 px-2 py-1 text-xs text-brass-700">Due: {r.next_step || "next step"}</p>
                             ) : null}

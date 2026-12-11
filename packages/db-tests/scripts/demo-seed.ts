@@ -252,11 +252,7 @@ await as(db, MARIA, async () => {
   ] as const)
     await q(`insert into public.prospects (business_id, name, phone, source, property_id, notes, created_by) values ($1, $2, $3, 'manual', $4, $5, $6)`, [SAMPLE, name, phone, id(prop), note, MARIA]);
 });
-// People who chatted but haven't left a number yet are leads too.
-for (const [name, chat, prop] of [["Jun Ramos", 202, 102], ["Mark Sy", 204, 104]] as const) {
-  const made = await one<{ id: string }>(`insert into public.prospects (business_id, name, source, property_id) values ($1, $2, 'messenger', $3) returning id`, [SAMPLE, name, id(prop)]);
-  await q(`update public.messenger_conversations set prospect_id = $2 where id = $1`, [id(chat), made.id]);
-}
+// People who chatted but haven't left a number yet are leads too: their first message made them one.
 type Lead = { name: string; stage: string; score: number; temp: string; reason: string; assigned?: string; value?: number; budget?: [number, number]; areas?: string[]; types?: string[]; timeline?: string; financing?: string; missing?: string[]; next?: [string, number]; lost?: string; daysQuiet?: number };
 const LEADS: Lead[] = [
   { name: "Ana Villanueva", stage: "viewing", score: 86, temp: "hot", reason: "Viewing set for Saturday, financing by Pag-IBIG, wants to move in soon.", assigned: MARIA, budget: [6_000_000, 7_000_000], areas: ["Jaro"], types: ["house_and_lot"], timeline: "asap", financing: "pagibig", next: ["Confirm the Saturday viewing time", 1] },

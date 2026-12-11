@@ -2,7 +2,7 @@ import { sayIn } from "@/lib/lang";
 import { businessLang } from "@/lib/lang-server";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft, CalendarDays, Mail, MessageCircle, MessageSquareText, Phone, Smartphone } from "lucide-react";
+import { ArrowLeft, CalendarDays, Mail, MessageSquareText, Phone } from "lucide-react";
 import { can } from "@propilot/shared";
 import { Card, IconTitle, cx } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
@@ -20,6 +20,7 @@ import { aiEnabled } from "@/lib/plan";
 import { factsOf } from "@/lib/buyer-finder";
 import { rankMatches, scoreMatch } from "@/lib/matching";
 import { ListingsThatFit, type FitRow } from "./listings-that-fit";
+import { CHAT_PREVIEW, ChatCard, type ChatMessage, type ChatRow } from "./chat-card";
 
 // Running the AI agents by hand can take up to about 40 seconds.
 export const maxDuration = 60;
@@ -61,12 +62,31 @@ export default async function ProspectPage({ params }: PageProps<"/app/pipeline/
       .eq("status", "proposed")
       .order("created_at", { ascending: false }),
     supabase.from("viewing_requests").select("id, property_id, status, scheduled_at, created_at").eq("prospect_id", id).order("created_at", { ascending: false }),
-    supabase.from("messenger_conversations").select("id, channel, last_message_at, mode").eq("prospect_id", id).order("last_message_at", { ascending: false }),
+    supabase
+      .from("messenger_conversations")
+      .select("id, channel, last_message_at, mode, display_name, lead_date, lead_notes, lead_status, needs_attention, attention_reason")
+      .eq("prospect_id", id)
+      .order("last_message_at", { ascending: false })
+      .limit(5),
     supabase.from("properties").select("id, name").eq("business_id", biz.businessId).neq("status", "archived").order("name").limit(300),
     supabase.from("business_members").select("user_id, role").eq("business_id", biz.businessId).eq("status", "active").in("role", ["owner", "admin", "agent"]),
     p.buyer_id ? supabase.rpc("prospect_buyer_preferences", { p_prospect: id }) : Promise.resolve({ data: [] }),
   ]);
   const prefs = (Array.isArray(prefRows) && prefRows[0]) || null;
+
+  // The latest messages of each linked chat, so what was said shows here and not only in the Inbox.
+  const chatRows = (chats ?? []) as ChatRow[];
+  const chatMessages = await Promise.all(
+    chatRows.map(async (c) => {
+      const { data, count } = await supabase
+        .from("messenger_messages")
+        .select("id, conversation_id, sender, body, created_at", { count: "exact" })
+        .eq("conversation_id", c.id)
+        .order("created_at", { ascending: false })
+        .limit(CHAT_PREVIEW);
+      return { latest: ((data ?? []) as ChatMessage[]).reverse(), total: count ?? data?.length ?? 0 };
+    }),
+  );
 
   const memberIds = (members ?? []).map((m) => m.user_id as string);
   const actorIds = (events ?? []).map((e) => e.actor).filter((x): x is string => !!x);
@@ -171,10 +191,23 @@ export default async function ProspectPage({ params }: PageProps<"/app/pipeline/
             </section>
           ) : null}
 
-          {requests?.length || chats?.length ? (
+          {chatRows.length ? (
+            <section aria-labelledby="chats">
+              <IconTitle id="chats" icon="chat" className="mb-3 text-sm font-semibold">
+                {say("What they said in chat", "Ang sinabi nila sa chat")}
+              </IconTitle>
+              <ul className="space-y-3">
+                {chatRows.map((c, i) => (
+                  <ChatCard key={c.id} chat={c} messages={chatMessages[i]!.latest} total={chatMessages[i]!.total} />
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
+          {requests?.length ? (
             <section aria-labelledby="linked">
-              <IconTitle id="linked" icon="chat" className="mb-3 text-sm font-semibold">
-                Requests and chats
+              <IconTitle id="linked" icon="calendar" className="mb-3 text-sm font-semibold">
+                Viewing requests
               </IconTitle>
               <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-white">
                 {(requests ?? []).map((r) => (
@@ -187,18 +220,6 @@ export default async function ProspectPage({ params }: PageProps<"/app/pipeline/
                       <span className="shrink-0 text-xs text-muted">
                         {r.scheduled_at ? manilaDateTime(r.scheduled_at) : (STATUS_LABEL[r.status] ?? r.status)}
                       </span>
-                    </Link>
-                  </li>
-                ))}
-                {(chats ?? []).map((c) => (
-                  <li key={c.id}>
-                    <Link href={`/app/inbox?c=${c.id}`} className="flex items-center justify-between gap-3 px-4 py-3 text-sm hover:bg-zinc-50">
-                      <span className="flex items-center gap-2.5">
-                        {c.channel === "app" ? <Smartphone className="size-4 text-muted" aria-hidden /> : <MessageCircle className="size-4 text-muted" aria-hidden />}
-                        {c.channel === "app" ? "MyHomeSeller chat" : "Messenger chat"}
-                        <span className="text-xs text-muted">{c.mode === "ai" ? "AI answering" : "Team answering"}</span>
-                      </span>
-                      <span className="text-xs text-muted">{timeAgo(c.last_message_at)}</span>
                     </Link>
                   </li>
                 ))}

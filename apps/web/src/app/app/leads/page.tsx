@@ -63,7 +63,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/app/leads"
     <>
       <PageHeader icon3d="envelope" tone="navy"
         title="Inquiries"
-        description={say("People who asked about a listing from its public page. Call or text them to confirm a viewing. Each one is also on your Leads page.", "Mga taong nagtanong tungkol sa listing mula sa public page nito. Tawagan o i-text sila para i-confirm ang viewing. Nasa Leads page mo rin ang bawat isa.")}
+        description={say("People who asked about a listing from its public page. Call or text them to confirm a viewing. Each one is also on your Leads page, where Messenger and chat inquiries show too.", "Mga taong nagtanong tungkol sa listing mula sa public page nito. Tawagan o i-text sila para i-confirm ang viewing. Nasa Leads page mo rin ang bawat isa, kasama ang inquiries mula sa Messenger at chat.")}
         action={
           <div className="flex flex-wrap gap-2">
             {integ?.spreadsheet_url ? (

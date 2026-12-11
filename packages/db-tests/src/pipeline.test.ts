@@ -208,6 +208,47 @@ describe("prospects from chats", () => {
     expect((await db.query(`select prospect_id from public.messenger_conversations where id = $1`, [conv.id])).rows[0]).toEqual({ prospect_id: null });
   });
 
+  it("adds a Messenger visitor with their first message, before any viewing request", async () => {
+    const conv = (
+      await db.query<{ id: string; prospect_id: string | null }>(
+        `insert into public.messenger_conversations (business_id, page_row_id, page_id, psid) values ($1, $2, '2001', '777') returning id, prospect_id`,
+        [biz, page],
+      )
+    ).rows[0]!;
+    // A chat the Page itself started (no message from the person yet) is not a lead.
+    await db.query(`update public.messenger_conversations set mode = 'human', last_message_at = now() where id = $1`, [conv.id]);
+    expect((await db.query(`select prospect_id from public.messenger_conversations where id = $1`, [conv.id])).rows[0]).toEqual({ prospect_id: null });
+
+    // Their first message makes the lead; the Facebook name arrives a moment later.
+    await db.query(`update public.messenger_conversations set last_inbound_at = now(), last_message_at = now() where id = $1`, [conv.id]);
+    const linked = (await db.query<{ prospect_id: string }>(`select prospect_id from public.messenger_conversations where id = $1`, [conv.id])).rows[0]!.prospect_id;
+    expect(linked).not.toBeNull();
+    expect((await db.query<Prospect>(`select * from public.prospects where id = $1`, [linked])).rows[0]).toMatchObject({ source: "messenger", name: null, phone: null, stage: "inquiry" });
+    await db.query(`update public.messenger_conversations set display_name = 'Liza Cruz' where id = $1`, [conv.id]);
+    expect((await db.query<Prospect>(`select * from public.prospects where id = $1`, [linked])).rows[0]).toMatchObject({ name: "Liza Cruz" });
+    expect((await events(linked)).map((e) => e.body)).toContain("Sent a message on Messenger");
+
+    // More messages don't make a second lead.
+    await db.query(`update public.messenger_conversations set last_inbound_at = now() + interval '1 minute' where id = $1`, [conv.id]);
+    expect((await db.query(`select id from public.prospects where source = 'messenger' and name = 'Liza Cruz'`)).rows).toHaveLength(1);
+
+    // A viewing request fills in the phone, and the name they gave replaces the Facebook one.
+    await db.query(`update public.messenger_conversations set lead_status = 'new', lead_name = 'Elizabeth Cruz', lead_phone = '09171112222', property_id = $2 where id = $1`, [conv.id, prop]);
+    const after = (await db.query<Prospect>(`select * from public.prospects where id = $1`, [linked])).rows[0]!;
+    expect(after).toMatchObject({ name: "Elizabeth Cruz", phone: "09171112222", property_id: prop });
+    expect((await events(linked)).map((e) => e.body)).toContain("Asked for a viewing in chat");
+
+    // A name the team typed stays.
+    await as(db, OWNER, () => db.query(`update public.prospects set name = 'Liza (cousin of Ben)' where id = $1`, [linked]));
+    await db.query(`update public.messenger_conversations set lead_name = 'E. Cruz' where id = $1`, [conv.id]);
+    expect((await db.query<Prospect>(`select * from public.prospects where id = $1`, [linked])).rows[0]).toMatchObject({ name: "Liza (cousin of Ben)" });
+
+    // A lead the team deleted doesn't come back with the next message.
+    await as(db, OWNER, () => db.query(`delete from public.prospects where id = $1`, [linked]));
+    await db.query(`update public.messenger_conversations set last_inbound_at = now() + interval '2 minutes' where id = $1`, [conv.id]);
+    expect((await db.query(`select prospect_id from public.messenger_conversations where id = $1`, [conv.id])).rows[0]).toEqual({ prospect_id: null });
+  });
+
   it("adds a ProPilot buyer who starts a chat, reusing their prospect", async () => {
     await db.query(`insert into public.messenger_conversations (business_id, channel, buyer_id) values ($1, 'app', $2)`, [biz, BUYER]);
     await requestViewing();
