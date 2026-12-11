@@ -70,7 +70,7 @@ export type DashboardData = {
   aiActivity: AiItem[];
   /** Last 30 days as running totals, and the listing with the most interest; null for roles that can't see reports. */
   performance: { points: PerfPoint[]; top: { id: string; views: number; inquiries: number } | null } | null;
-  /** Whether the plan includes the Pricing Advisor (Agency). The button shows either way. */
+  /** Whether the plan includes price checks (every paid plan). The button shows either way. */
   pricingAdvisor: boolean;
   /** The Follow-up Assistant is on this plan (Pro, Agency). */
   followUps: boolean;
@@ -452,7 +452,7 @@ export function DashboardView({
 
         <Panel className={performance ? "xl:col-span-2" : "xl:col-span-5"} icon={<Rocket className="size-5" aria-hidden />} title="Quick Actions">
           <div className="grid flex-1 auto-rows-fr grid-cols-2 gap-2.5 p-3.5">
-            <Action href="/app/pricing" icon={PhilippinePeso} tone="from-[#1a4bb0] to-[#0c2563]" label="Pricing Advisor" note={pricingAdvisor ? undefined : "Agency plan"} tour="pricing" />
+            <Action href="/app/pricing" icon={PhilippinePeso} tone="from-[#1a4bb0] to-[#0c2563]" label="Pricing Advisor" note={pricingAdvisor ? undefined : "Paid plans"} tour="pricing" />
             <Action
               href={canCreateProperty ? "/app/properties/new" : "/app/properties"}
               icon={canCreateProperty ? Plus : Home}

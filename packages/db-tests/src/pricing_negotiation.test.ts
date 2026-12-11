@@ -165,7 +165,7 @@ describe("price checks", () => {
 });
 
 describe("plans", () => {
-  it("give negotiation to Pro and Agency, and 20 price checks to Agency", async () => {
+  it("give negotiation to Pro and Agency, and price checks to every paid plan (since 11 Dec 2026)", async () => {
     const rows = await db.query<{ code: string; feature_key: string; limit: number | null }>(
       `select p.code, e.feature_key, e."limit" from public.plan_entitlements e join public.plans p on p.id = e.plan_id
        where e.feature_key in ('ai_negotiation', 'ai_price_checks') order by p.code, e.feature_key`,
@@ -173,7 +173,9 @@ describe("plans", () => {
     expect(rows.rows).toEqual([
       { code: "agency", feature_key: "ai_negotiation", limit: null },
       { code: "agency", feature_key: "ai_price_checks", limit: 20 },
+      { code: "basic", feature_key: "ai_price_checks", limit: 2 },
       { code: "pro", feature_key: "ai_negotiation", limit: null },
+      { code: "pro", feature_key: "ai_price_checks", limit: 5 },
     ]);
   });
 });

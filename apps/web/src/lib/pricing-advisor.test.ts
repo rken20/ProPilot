@@ -1,6 +1,6 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { describe, expect, it, vi } from "vitest";
-import { ASKING_TO_SALE, buildReport, FAST_UNDER, listedMonths, NEGOTIATION_ROOM, normalizeUrl, pricingInputSchema, pricingPrompt, researchPrice, roundPrice, samePricingInput, type PricingInput } from "./pricing-advisor";
+import { ASKING_TO_SALE, IN_LINE_WITHIN, buildReport, priceStanding, FAST_UNDER, listedMonths, NEGOTIATION_ROOM, normalizeUrl, pricingInputSchema, pricingPrompt, researchPrice, roundPrice, samePricingInput, type PricingInput } from "./pricing-advisor";
 
 const condo: PricingInput = pricingInputSchema.parse({ location: "Mandurriao, Iloilo City", type: "condominium", floorArea: "50", bedrooms: "2", bathrooms: "1", condition: "good" });
 const ownUrl = (id: string) => `/l/${id}`;
@@ -236,5 +236,54 @@ describe("realistic prices", () => {
     expect(listedMonths("2 buwan")).toBe(2);
     expect(listedMonths("recently")).toBeNull();
     expect(listedMonths(null)).toBeNull();
+  });
+});
+
+describe("how the owner's price compares", () => {
+  // Six condos at ₱100,000 to ₱150,000 a square meter; the owner's is 50 sqm.
+  const report = buildReport(condo, { comparables: six, adjustment_percent: 0, adjustment_reason: "", compared_area: "Mandurriao", estimate_low_php: 5_000_000, estimate_high_php: 7_000_000 }, urls, [], ownUrl)!;
+  const typical = report.typicalAsking!;
+
+  it("works out the gap from the typical asking price, in whole percent", () => {
+    expect(typical).toBe(625_000_000);
+    expect(priceStanding(report, typical, condo)).toMatchObject({ percent: 0, versus: "same", inRange: "within", typicalAsking: typical });
+    expect(priceStanding(report, Math.round(typical * 1.2), condo)).toMatchObject({ percent: 20, versus: "above", inRange: "above" });
+    expect(priceStanding(report, Math.round(typical * 0.8), condo)).toMatchObject({ percent: -20, versus: "below", inRange: "below" });
+  });
+
+  it("calls a price within 5% either way about the same", () => {
+    expect(IN_LINE_WITHIN).toBe(0.05);
+    expect(priceStanding(report, Math.round(typical * 1.04), condo)!.versus).toBe("same");
+    expect(priceStanding(report, Math.round(typical * 0.96), condo)!.versus).toBe("same");
+    expect(priceStanding(report, Math.round(typical * 1.07), condo)!.versus).toBe("above");
+  });
+
+  it("counts how many of the listings ask less per square meter", () => {
+    // ₱125,000 a square meter: three of the six ask less (100, 110, 120).
+    expect(priceStanding(report, 125_000 * 50 * 100, condo)!.cheaper).toEqual({ count: 3, of: 6, by: "sqm" });
+    expect(priceStanding(report, 99_000 * 50 * 100, condo)!.cheaper).toEqual({ count: 0, of: 6, by: "sqm" });
+    expect(priceStanding(report, 200_000 * 50 * 100, condo)!.cheaper).toEqual({ count: 6, of: 6, by: "sqm" });
+  });
+
+  it("compares by price when the listings showed no area, and leaves out listings not counted", () => {
+    const bare = six.map((c, i) => ({ title: c.title, url: c.url, price_php: c.price_php, location: c.location, kind: i === 5 ? "developer" : "resale" }));
+    const byPrice = buildReport(condo, { comparables: bare, adjustment_percent: 0, adjustment_reason: "", compared_area: "Mandurriao", estimate_low_php: 4_000_000, estimate_high_php: 6_000_000 }, urls, [], ownUrl)!;
+    expect(byPrice.basis).toBe("prices");
+    // Five resale listings at ₱4.0M to ₱5.6M; the developer's unit is shown but not counted.
+    expect(priceStanding(byPrice, 500_000_000, condo)!.cheaper).toEqual({ count: 3, of: 5, by: "price" });
+  });
+
+  it("makes no count from fewer than three listings, or from the AI's rough estimate", () => {
+    const thin = buildReport(condo, { comparables: six.slice(0, 2), adjustment_percent: 0, adjustment_reason: "", compared_area: "Iloilo", estimate_low_php: 5_000_000, estimate_high_php: 7_000_000 }, urls, [], ownUrl)!;
+    expect(thin.basis).toBe("estimate");
+    const s = priceStanding(thin, 650_000_000, condo)!;
+    expect(s.cheaper).toBeNull();
+    expect(s).toMatchObject({ typicalAsking: 600_000_000, percent: 8, versus: "above", inRange: "within" });
+  });
+
+  it("says nothing without a price, or for a report with no typical asking price", () => {
+    expect(priceStanding(report, 0, condo)).toBeNull();
+    expect(priceStanding(report, Number.NaN, condo)).toBeNull();
+    expect(priceStanding({ ...report, typicalAsking: undefined }, 600_000_000, condo)).toBeNull();
   });
 });

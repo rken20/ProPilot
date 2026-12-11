@@ -10,6 +10,7 @@ import { financingLabels } from "@/lib/listings";
 import { mediaUrl } from "@/lib/media";
 import { formatPeso } from "@/lib/money";
 import { TYPE_LABEL } from "@/lib/property-labels";
+import { sizeFacts } from "@/lib/property-size";
 import type { PublicListing } from "@/lib/public-listing";
 import { Gallery } from "./gallery";
 import { LoanEstimator } from "./loan-estimator";
@@ -49,10 +50,12 @@ export function PublicListingView({
   const say = sayIn(lang);
   const photos = listing.photos.map((p) => ({ id: p.id, full: mediaUrl(p.path) ?? "", thumb: mediaUrl(p.thumb) ?? "" }));
   const fin = financingLabels(listing.financing);
+  const size = sizeFacts(listing, say);
   const declared = declarationLine(listing.seller, say);
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
   const facts: Array<{ icon: Icon3dName; tile: string; label: string; value: string }> = [
     { icon: "houses", tile: "bg-tile-lavender", label: "Type", value: TYPE_LABEL[listing.type as keyof typeof TYPE_LABEL] ?? "Property" },
+    ...(size.length ? [{ icon: "house" as const, tile: "bg-tile-sky", label: "Size and rooms", value: size.join(" · ") }] : []),
     {
       icon: "key",
       tile: "bg-tile-lemon",

@@ -8,6 +8,7 @@ import { Alert, buttonClass, Card, PageHeader, Panel } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { getOrigin, getUser, requireBusiness } from "@/lib/auth";
 import { centavosToPesosInput } from "@/lib/money";
+import { sizeValues } from "@/lib/property-size";
 import { createClient } from "@/lib/supabase/server";
 import { deleteProperty, setPropertyStatus, updateProperty } from "../actions";
 import { DeleteListing } from "./delete-listing";
@@ -126,6 +127,7 @@ export default async function PropertyPage({ params, searchParams }: PageProps<"
     price: centavosToPesosInput(p.price_minor),
     reservationFee: centavosToPesosInput(p.reservation_fee_minor),
     description: p.description ?? "",
+    ...sizeValues(p),
     ...termValues(financing),
     financingNotes: typeof financing.notes === "string" ? financing.notes : "",
     bankFinancing: financing.bankFinancing ? "on" : "",
@@ -163,7 +165,7 @@ export default async function PropertyPage({ params, searchParams }: PageProps<"
                 </Link>
               ) : null}
               <Link href={`/app/pricing?property=${p.id}`} className={buttonClass("secondary")}>
-                Check this price
+                {say("Compare my price nearby", "I-compare ang presyo ko")}
               </Link>
             </div>
           ) : null

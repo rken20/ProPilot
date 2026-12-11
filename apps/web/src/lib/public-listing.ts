@@ -23,6 +23,11 @@ export type PublicListing = {
   status: "available" | "reserved";
   description: string | null;
   financing: Listing["financing"];
+  /** Size and rooms, when the seller gave them. */
+  floor_area_sqm?: number | null;
+  lot_area_sqm?: number | null;
+  bedrooms?: number | null;
+  bathrooms?: number | null;
   business_name: string;
   /** The seller, for the page's language. */
   business_id: string;
@@ -47,7 +52,7 @@ export const getPublicListing = cache(async (id: string): Promise<PublicListing 
   if (!admin) return null;
   const { data: p } = await admin
     .from("properties")
-    .select("id, business_id, name, type, location, price_minor, reservation_fee_minor, currency, status, description, financing, seller_capacity, seller_license, map_query, created_at, updated_at, businesses!inner(name, restricted_at, seller_verifications(verified_at))")
+    .select("id, business_id, name, type, location, price_minor, reservation_fee_minor, currency, status, description, financing, floor_area_sqm, lot_area_sqm, bedrooms, bathrooms, seller_capacity, seller_license, map_query, created_at, updated_at, businesses!inner(name, restricted_at, seller_verifications(verified_at))")
     .eq("id", id)
     .eq("is_public", true)
     // A business the app admin has restricted has no public pages until it is lifted.
@@ -74,6 +79,10 @@ export const getPublicListing = cache(async (id: string): Promise<PublicListing 
     status: p.status as "available" | "reserved",
     description: (p.description as string | null) ?? null,
     financing: (p.financing as Listing["financing"]) ?? null,
+    floor_area_sqm: p.floor_area_sqm === null ? null : Number(p.floor_area_sqm),
+    lot_area_sqm: p.lot_area_sqm === null ? null : Number(p.lot_area_sqm),
+    bedrooms: (p.bedrooms as number | null) ?? null,
+    bathrooms: (p.bathrooms as number | null) ?? null,
     business_name: (p.businesses as unknown as { name: string } | null)?.name ?? "the agent",
     business_id: p.business_id as string,
     map: mapQuery({ location: p.location as string, map_query: p.map_query as string | null }),

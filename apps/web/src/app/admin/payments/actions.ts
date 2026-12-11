@@ -44,7 +44,7 @@ export async function confirmPayment(id: string) {
       ["Use them by", end ? dateFmt.format(new Date(end)) : "—"],
       [
         "How they work",
-        "Once this month's AI replies or Ask MyHomeSeller questions are used up, each AI reply takes 1 credit and each question takes 2.",
+        "Once this month's AI replies, Ask MyHomeSeller questions or price checks are used up, each AI reply takes 1 credit, each question takes 2 and each price check takes 50.",
       ],
     ];
     if (pay.business_id)

@@ -10,6 +10,22 @@ export const CREDIT_COST = { reply: 1, ask: 2 } as const;
 export type CreditFeature = keyof typeof CREDIT_COST;
 
 /**
+ * A price check past the month's allowance takes this many credits (owner's
+ * decision, 11 Dec 2026). A check costs up to about ₱5 to run, and 50 credits
+ * are ₱6.00 to ₱7.45 depending on the pack.
+ */
+export const PRICE_CHECK_CREDITS = 50;
+
+/**
+ * How the next price check would be paid for: from the month's checks (`left`,
+ * null = no limit), with AI credits, or not at all until the 1st or more credits.
+ */
+export function priceCheckPayment(left: number | null, credits: number): "plan" | "credits" | "none" {
+  if (left === null || left > 0) return "plan";
+  return credits >= PRICE_CHECK_CREDITS ? "credits" : "none";
+}
+
+/**
  * Credits this use needs: none while the month's allowance lasts (or when it
  * has no limit), the feature's cost once `used` has reached the limit.
  */

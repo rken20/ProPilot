@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { crossed, nextPlan, usageItems, usageLevel, usageSentence } from "./usage-rules";
+import { crossed, nextPlan, raisesAlert, usageItems, usageLevel, usageSentence } from "./usage-rules";
 
 const pro = { ai: true, aiReplies: 10_000, homeFinderBuyers: 20, priceChecks: 0 };
 
@@ -36,7 +36,14 @@ describe("allowance levels", () => {
     const out = { key: "replies", used: 6_000, limit: 6_000, level: "out" } as const;
     expect(usageSentence(out, undefined, 2_500)).toBe("AI replies: all 6,000 replies for this month are used. These now use your AI credits: 2,500 left.");
     expect(usageSentence(out, undefined, 0)).toContain("New buyer messages wait for a person");
-    expect(usageSentence({ key: "priceChecks", used: 20, limit: 20, level: "out" }, undefined, 2_500)).toContain("No more price checks");
+    expect(usageSentence({ key: "priceChecks", used: 20, limit: 20, level: "out" }, undefined, 2_500)).toContain("each further check takes 50 AI credits");
+  });
+
+  it("raises no alert for the few price checks on Basic and Pro", () => {
+    expect(raisesAlert({ key: "priceChecks", limit: 2 })).toBe(false);
+    expect(raisesAlert({ key: "priceChecks", limit: 5 })).toBe(false);
+    expect(raisesAlert({ key: "priceChecks", limit: 20 })).toBe(true);
+    expect(raisesAlert({ key: "finder", limit: 5 })).toBe(true);
   });
 
   it("says what is low and what stops when it's used up", () => {

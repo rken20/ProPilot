@@ -4,6 +4,7 @@ import { TriangleAlert } from "lucide-react";
 import { buttonClass, cx } from "@/components/ui";
 import {
   CREDIT_KEYS,
+  raisesAlert,
   nextPlan,
   usageSentence,
   type UsageItem,
@@ -31,7 +32,7 @@ export function UsageNotice({
   className?: string;
 }) {
   // What is used up comes first.
-  const flagged = items.filter((i) => i.level !== "ok").sort((a, b) => Number(b.level === "out") - Number(a.level === "out"));
+  const flagged = items.filter((i) => i.level !== "ok" && raisesAlert(i)).sort((a, b) => Number(b.level === "out") - Number(a.level === "out"));
   if (!flagged.length) return null;
   // A used-up reply or Ask allowance isn't a stop while credits are left.
   const stopped = (i: UsageItem) =>

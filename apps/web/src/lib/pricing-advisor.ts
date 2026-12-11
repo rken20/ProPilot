@@ -138,6 +138,59 @@ export function listedMonths(listed: string | null | undefined): number | null {
   return n;
 }
 
+// ------------------------------------------------------------------ the owner's price against the market
+
+/** Within this share of the typical asking price, a price counts as "about the same". */
+export const IN_LINE_WITHIN = 0.05;
+
+export type PriceStanding = {
+  priceMinor: number;
+  /** The typical asking price nearby for a property like this one. */
+  typicalAsking: number;
+  /** How far the owner's price is from it, in whole percent: 9 = 9% above, -4 = 4% below. */
+  percent: number;
+  /** "same" within 5% either way. */
+  versus: "below" | "same" | "above";
+  /** Against the middle half of asking prices nearby. */
+  inRange: "below" | "within" | "above";
+  /**
+   * Of the listings counted in the prices, how many ask less than the owner:
+   * per square meter when the listings and the owner's property both show an
+   * area, else by price. Null with fewer than three to compare.
+   */
+  cheaper: { count: number; of: number; by: "sqm" | "price" } | null;
+};
+
+/**
+ * Where the owner's price stands against a report. Every figure comes from the
+ * report's own numbers and listings; null when the report has no typical asking
+ * price (reports from before 27 Nov 2026) or the price isn't a price.
+ */
+export function priceStanding(report: PricingReport, priceMinor: number, input?: Pick<PricingInput, "type" | "floorArea" | "lotArea">): PriceStanding | null {
+  const typical = report.typicalAsking;
+  if (!typical || !Number.isFinite(priceMinor) || priceMinor <= 0) return null;
+  const ratio = priceMinor / typical - 1;
+  const counted = report.comparables.filter((c) => c.source === "web" && !c.notCounted);
+  // A comparable's price per square meter is of its floor, or of the lot for a lot: the owner's must be of the same thing.
+  const area = input ? ((input.type === "lot" ? input.lotArea : input.floorArea) ?? 0) : 0;
+  const rated = counted.filter((c) => c.pricePerSqmMinor);
+  let cheaper: PriceStanding["cheaper"] = null;
+  if (report.basis === "comparables" && report.pricePerSqm?.of !== (input?.type === "lot" ? "floor" : "lot") && area > 0 && rated.length >= 3) {
+    const mine = priceMinor / area;
+    cheaper = { count: rated.filter((c) => c.pricePerSqmMinor! < mine).length, of: rated.length, by: "sqm" };
+  } else if (report.basis !== "estimate" && counted.length >= 3) {
+    cheaper = { count: counted.filter((c) => c.priceMinor < priceMinor).length, of: counted.length, by: "price" };
+  }
+  return {
+    priceMinor,
+    typicalAsking: typical,
+    percent: Math.round(ratio * 100),
+    versus: Math.abs(ratio) <= IN_LINE_WITHIN ? "same" : ratio > 0 ? "above" : "below",
+    inRange: priceMinor < report.range.low ? "below" : priceMinor > report.range.high ? "above" : "within",
+    cheaper,
+  };
+}
+
 // ------------------------------------------------------------------ the AI's part
 
 const subjectArea = (i: PricingInput) => (i.type === "lot" ? i.lotArea : i.floorArea) ?? 0;

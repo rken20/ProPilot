@@ -26,7 +26,7 @@ import { isSuperAdmin } from "@/lib/superadmin";
 import { switchTestPlan } from "./test-plan-actions";
 import { CreditPackForm } from "./credit-form";
 import { creditPacks, creditSummary } from "@/lib/ai-credits";
-import { CREDIT_COST, paymentItem } from "@/lib/credit-rules";
+import { CREDIT_COST, PRICE_CHECK_CREDITS, paymentItem } from "@/lib/credit-rules";
 
 const dateFmt = new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", month: "short", day: "numeric", year: "numeric" });
 const date = (iso: string) => dateFmt.format(new Date(iso));
@@ -237,8 +237,8 @@ export default async function BillingPage({ searchParams }: PageProps<"/app/bill
             <div className="mt-1 mb-5 flex flex-wrap items-end justify-between gap-4">
               <p className="max-w-2xl text-sm text-muted">
                 {say(
-                  `For busy months: once this month's AI replies or Ask MyHomeSeller questions are used up, the AI keeps going on credits. An AI reply takes ${CREDIT_COST.reply} credit, a question takes ${CREDIT_COST.ask}. Credits are used only after the plan's allowance, the ones that expire soonest first.`,
-                  `Para sa mga busy na buwan: kapag naubos na ang AI replies o tanong sa Ask MyHomeSeller ngayong buwan, tuloy ang AI gamit ang credits. ${CREDIT_COST.reply} credit ang bawat AI reply, ${CREDIT_COST.ask} ang bawat tanong. Gagamitin lang ang credits pagkatapos ng allowance ng plan, inuuna ang pinakamaagang mag-e-expire.`,
+                  `For busy months: once this month's AI replies, Ask MyHomeSeller questions or price checks are used up, the AI keeps going on credits. An AI reply takes ${CREDIT_COST.reply} credit, a question takes ${CREDIT_COST.ask} and a price check takes ${PRICE_CHECK_CREDITS}. Credits are used only after the plan's allowance, the ones that expire soonest first.`,
+                  `Para sa mga busy na buwan: kapag naubos na ang AI replies, tanong sa Ask MyHomeSeller o price checks ngayong buwan, tuloy ang AI gamit ang credits. ${CREDIT_COST.reply} credit ang bawat AI reply, ${CREDIT_COST.ask} ang bawat tanong at ${PRICE_CHECK_CREDITS} ang bawat price check. Gagamitin lang ang credits pagkatapos ng allowance ng plan, inuuna ang pinakamaagang mag-e-expire.`,
                 )}
               </p>
               <div className="text-right">

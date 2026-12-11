@@ -8,7 +8,8 @@ import { Alert, Field, IconTile, IconTitle, Input, Select, buttonClass, cx } fro
 import { Icon3d, type Icon3dName } from "@/components/icon-3d";
 import { SubmitButton } from "@/components/submit-button";
 import { formatPeso } from "@/lib/money";
-import { ASKING_TO_SALE, CONDITIONS, CONDITION_LABEL, PRICING_DISCLAIMER, PRICING_TYPES, PRICING_TYPE_LABEL, type PricingReport } from "@/lib/pricing-advisor";
+import { ASKING_TO_SALE, CONDITIONS, CONDITION_LABEL, PRICING_DISCLAIMER, PRICING_TYPES, PRICING_TYPE_LABEL, priceStanding, type PriceStanding, type PricingReport } from "@/lib/pricing-advisor";
+import { PRICE_CHECK_CREDITS, priceCheckPayment } from "@/lib/credit-rules";
 import { checkPrice, setAskingPrice, type PriceState } from "./actions";
 
 type Property = { id: string; name: string; priceMinor: number };
@@ -37,20 +38,29 @@ export function PricingAdvisor({
   canRun,
   used,
   limit,
+  credits,
+  canSeeBilling,
   property,
   initial,
 }: {
   canRun: boolean;
+  /** Checks counted against this month's allowance. */
   used: number;
   limit: number | null;
+  /** AI credits the business holds, for checks past the allowance. */
+  credits: number;
+  canSeeBilling: boolean;
   property: Property | null;
-  initial: { location: string; type: string };
+  /** From the listing, when checking one: its address, type, size and rooms. */
+  initial: { location: string; type: string; floorArea?: string; lotArea?: string; bedrooms?: string; bathrooms?: string };
 }) {
   const say = useSay();
   const [state, action] = useActionState<PriceState, FormData>(checkPrice.bind(null, property?.id ?? null), {});
   const v = state.values ?? {};
   const e = state.fieldErrors ?? {};
   const left = limit === null ? null : Math.max(0, limit - used);
+  const payment = priceCheckPayment(left, credits);
+  const standing = state.report && property ? priceStanding(state.report, property.priceMinor, state.input) : null;
   // On a phone the report lands below the form, so bring it into view when it arrives.
   const reportRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -80,16 +90,16 @@ export function PricingAdvisor({
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Floor area (sqm)" htmlFor="floorArea" error={e.floorArea}>
-            <Input id="floorArea" name="floorArea" inputMode="decimal" defaultValue={v.floorArea} placeholder="120" />
+            <Input id="floorArea" name="floorArea" inputMode="decimal" defaultValue={v.floorArea ?? initial.floorArea} placeholder="120" />
           </Field>
           <Field label="Lot area (sqm)" htmlFor="lotArea" error={e.lotArea}>
-            <Input id="lotArea" name="lotArea" inputMode="decimal" defaultValue={v.lotArea} placeholder="150" />
+            <Input id="lotArea" name="lotArea" inputMode="decimal" defaultValue={v.lotArea ?? initial.lotArea} placeholder="150" />
           </Field>
           <Field label="Bedrooms" htmlFor="bedrooms" error={e.bedrooms}>
-            <Input id="bedrooms" name="bedrooms" inputMode="numeric" defaultValue={v.bedrooms} placeholder="3" />
+            <Input id="bedrooms" name="bedrooms" inputMode="numeric" defaultValue={v.bedrooms ?? initial.bedrooms} placeholder="3" />
           </Field>
           <Field label="Bathrooms" htmlFor="bathrooms" error={e.bathrooms}>
-            <Input id="bathrooms" name="bathrooms" inputMode="numeric" defaultValue={v.bathrooms} placeholder="2" />
+            <Input id="bathrooms" name="bathrooms" inputMode="numeric" defaultValue={v.bathrooms ?? initial.bathrooms} placeholder="2" />
           </Field>
         </div>
         <Field label="Condition" htmlFor="condition" error={e.condition}>
@@ -102,15 +112,13 @@ export function PricingAdvisor({
           </Select>
         </Field>
         {state.error ? <Alert>{state.error}</Alert> : null}
-        <SubmitButton className="w-full" pendingText={say("Researching prices… up to a minute", "Nagre-research ng presyo… hanggang isang minuto")} disabled={!canRun || left === 0}>
-          Check the price
+        {payment === "credits" ? <input type="hidden" name="useCredits" value="yes" /> : null}
+        <SubmitButton className="w-full" pendingText={say("Researching prices… up to a minute", "Nagre-research ng presyo… hanggang isang minuto")} disabled={!canRun || payment === "none"}>
+          {property ? say("Compare my price nearby", "I-compare ang presyo ko") : "Check the price"}
+          {payment === "credits" ? ` (${PRICE_CHECK_CREDITS} AI credits)` : ""}
         </SubmitButton>
         <p className="text-center text-xs text-muted tabular-nums">
-          {left === null
-            ? say("Unlimited price checks on your plan.", "Unlimited ang price checks sa plan mo.")
-            : left === 0
-              ? say(`All ${limit} price checks used this month. They renew on the 1st.`, `Nagamit na lahat ng ${limit} price checks ngayong buwan. Magre-renew sa a-uno.`)
-              : say(`${left} of ${limit} price checks left this month.`, `${left} sa ${limit} price checks na lang ngayong buwan.`)}
+          <ChecksLeft left={left} limit={limit} credits={credits} canSeeBilling={canSeeBilling} />
         </p>
       </form>
 
@@ -128,7 +136,12 @@ export function PricingAdvisor({
                 )}
               </p>
             ) : null}
-            <PriceReport report={state.report} property={property} />
+            {state.charged ? (
+              <p role="status" className="mb-3 rounded-xl bg-tile-lemon px-4 py-3 text-sm text-ink/85">
+                {say(`This check took ${state.charged} AI credits.`, `${state.charged} AI credits ang nagamit sa check na ito.`)}
+              </p>
+            ) : null}
+            <PriceReport report={state.report} property={property} standing={standing} />
           </>
         ) : (
           <div className="grid h-full min-h-72 place-items-center rounded-[1.5rem] border-2 border-dashed border-grape-100 p-8 text-center">
@@ -146,8 +159,90 @@ export function PricingAdvisor({
   );
 }
 
+/** How many checks are left this month, or what a check costs once they're used. */
+export function ChecksLeft({ left, limit, credits, canSeeBilling }: { left: number | null; limit: number | null; credits: number; canSeeBilling: boolean }) {
+  const say = useSay();
+  const payment = priceCheckPayment(left, credits);
+  if (left === null) return <>{say("Unlimited price checks on your plan.", "Unlimited ang price checks sa plan mo.")}</>;
+  if (payment === "plan") return <>{say(`${left} of ${limit} price checks left this month.`, `${left} sa ${limit} price checks na lang ngayong buwan.`)}</>;
+  if (payment === "credits")
+    return (
+      <>
+        {say(
+          `This month's ${limit} checks are used. Each check now takes ${PRICE_CHECK_CREDITS} AI credits: you have ${credits.toLocaleString("en-PH")}.`,
+          `Nagamit na ang ${limit} checks ngayong buwan. ${PRICE_CHECK_CREDITS} AI credits na ang bawat check: may ${credits.toLocaleString("en-PH")} ka pa.`,
+        )}
+      </>
+    );
+  return (
+    <>
+      {say(
+        `This month's ${limit} checks are used. They renew on the 1st. Until then a check takes ${PRICE_CHECK_CREDITS} AI credits.`,
+        `Nagamit na ang ${limit} checks ngayong buwan. Magre-renew sa a-uno. Hanggang doon, ${PRICE_CHECK_CREDITS} AI credits ang bawat check.`,
+      )}{" "}
+      {canSeeBilling ? (
+        <Link href="/app/billing#credits" className="font-bold text-grape-700 hover:underline">
+          {say("Add AI credits", "Magdagdag ng AI credits")}
+        </Link>
+      ) : null}
+    </>
+  );
+}
+
+const STANDING_TONE = { same: "bg-tile-mint", above: "bg-tile-peach", below: "bg-tile-sky" } as const;
+
+/** Where the owner's price stands against the listings in the report. Every figure is worked out from them, in code. */
+export function PriceStandingCard({ standing, report }: { standing: PriceStanding; report: PricingReport }) {
+  const say = useSay();
+  const p = Math.abs(standing.percent);
+  const headline =
+    standing.versus === "same"
+      ? say("Your price is in line with similar listings nearby", "Kapantay ng mga katulad na listing sa malapit ang presyo mo")
+      : standing.versus === "above"
+        ? say(`Your price is ${p}% above the typical asking price nearby`, `${p}% na mas mataas ang presyo mo kaysa sa karaniwang asking price sa malapit`)
+        : say(`Your price is ${p}% below the typical asking price nearby`, `${p}% na mas mababa ang presyo mo kaysa sa karaniwang asking price sa malapit`);
+  const range = `${formatPeso(report.range.low)} ${say("to", "hanggang")} ${formatPeso(report.range.high)}`;
+  const inRange =
+    standing.inRange === "above"
+      ? say(`That is above what most similar listings ask (${range}). It may take longer to sell, and buyers may bargain harder.`, `Mas mataas ito kaysa sa hinihingi ng karamihan ng katulad na listing (${range}). Baka mas matagal mabenta, at baka mas tumawad ang buyers.`)
+      : standing.inRange === "below"
+        ? say(`That is below what most similar listings ask (${range}). It may sell faster. Check that you aren't asking too little.`, `Mas mababa ito kaysa sa hinihingi ng karamihan ng katulad na listing (${range}). Baka mas mabilis mabenta. I-check lang kung hindi masyadong mababa.`)
+        : say(`That is inside what most similar listings ask (${range}).`, `Pasok ito sa hinihingi ng karamihan ng katulad na listing (${range}).`);
+  const c = standing.cheaper;
+  return (
+    <section aria-labelledby="standing-title" className={cx("rounded-[1.5rem] p-5 sm:p-6", STANDING_TONE[standing.versus])}>
+      <IconTitle id="standing-title" icon="chart" size={26} className="text-sm font-bold text-ink/80">
+        {say("How your price compares", "Paano nagko-compare ang presyo mo")}
+      </IconTitle>
+      <p className="mt-2 text-[1.35rem] leading-snug font-extrabold tracking-tight">{headline}</p>
+      <dl className="mt-4 grid grid-cols-2 gap-4">
+        <div>
+          <dt className="text-xs font-medium text-ink/70">{say("Your price", "Presyo mo")}</dt>
+          <dd className="mt-0.5 text-lg font-extrabold tracking-tight tabular-nums">{formatPeso(standing.priceMinor)}</dd>
+        </div>
+        <div>
+          <dt className="text-xs font-medium text-ink/70">{say("Typical asking price nearby", "Karaniwang asking price sa malapit")}</dt>
+          <dd className="mt-0.5 text-lg font-extrabold tracking-tight tabular-nums">{formatPeso(standing.typicalAsking)}</dd>
+        </div>
+      </dl>
+      <ul className="mt-4 space-y-1.5 text-sm text-ink/85">
+        <li>{inRange}</li>
+        {c ? (
+          <li>
+            {c.by === "sqm"
+              ? say(`${c.count} of ${c.of} similar listings ask less per square meter than you do.`, `${c.count} sa ${c.of} katulad na listing ang mas mababa ang presyo per square meter kaysa sa iyo.`)
+              : say(`${c.count} of ${c.of} similar listings ask less than you do.`, `${c.count} sa ${c.of} katulad na listing ang mas mababa ang presyo kaysa sa iyo.`)}
+          </li>
+        ) : null}
+        {report.confidence === "low" ? <li>{say("Few similar listings were found, so treat this as a rough guide.", "Kaunti lang ang nahanap na katulad na listing, kaya rough guide lang ito.")}</li> : null}
+      </ul>
+      <p className="mt-3 text-xs text-ink/70">{say("These are asking prices, not sold prices. Every listing used is linked below. You decide the price.", "Asking prices ito, hindi sold prices. Naka-link sa ibaba ang bawat listing na ginamit. Ikaw ang magdedesisyon ng presyo.")}</p>
+    </section>
+  );
+}
+
 /** The report. On a listing each option can be set as its price; on Add a Property, `onPick` puts it in the price field. */
-export function PriceReport({ report, property, onPick }: { report: PricingReport; property: Property | null; onPick?: (priceMinor: number) => void }) {
+export function PriceReport({ report, property, onPick, standing }: { report: PricingReport; property: Property | null; onPick?: (priceMinor: number) => void; standing?: PriceStanding | null }) {
   const say = useSay();
   const c = CONFIDENCE[report.confidence];
   const web = report.comparables.filter((x) => x.source === "web").length;
@@ -158,10 +253,11 @@ export function PriceReport({ report, property, onPick }: { report: PricingRepor
   });
   return (
     <div className="pp-enter space-y-5">
+      {standing ? <PriceStandingCard standing={standing} report={report} /> : null}
       <section aria-labelledby="options-title">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <IconTitle id="options-title" icon="target" size={26} className="text-xl font-extrabold tracking-tight">
-            Pick your asking price
+            {standing ? say("Prices you could ask", "Mga presyong pwede mong hingin") : "Pick your asking price"}
           </IconTitle>
           <span className={cx("rounded-full px-2.5 py-1 text-xs font-bold", c.tone)}>{c.label}</span>
         </div>
@@ -197,7 +293,7 @@ export function PriceReport({ report, property, onPick }: { report: PricingRepor
         {property || onPick ? null : (
           <p className="mt-3 text-sm text-muted">
             {say("To set one of these on a listing, open the listing and choose", "Para i-set ang isa sa mga ito sa listing, buksan ang listing at piliin ang")}{" "}
-            <span className="font-semibold text-ink">Check this price</span>
+            <span className="font-semibold text-ink">Compare my price nearby</span>
             {say(", or", ", o")}{" "}
             <Link href="/app/properties/new" className="font-bold text-grape-700 hover:underline">
               {say("add a property", "mag-add ng property")}

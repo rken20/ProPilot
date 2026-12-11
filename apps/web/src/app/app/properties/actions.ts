@@ -19,6 +19,7 @@ import { checkFloor } from "@/lib/floor-rules";
 import { businessPlan } from "@/lib/plan";
 import { checkListing } from "@/lib/listing-check-jobs";
 import { readPinInput } from "@/lib/map";
+import { readSize } from "@/lib/property-size";
 import { pinFromShortLink } from "@/lib/map-resolve";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -29,6 +30,7 @@ const FORM_KEYS = [
   "bankDown", "bankRate", "bankYears", "pagibigDown", "pagibigRate", "pagibigYears",
   "inHouseDown", "inHouseRate", "inHouseYears", "inHouseDownMonths",
   "sellerCapacity", "sellerLicense", "mapPin",
+  "floorArea", "lotArea", "bedrooms", "bathrooms",
 ] as const;
 
 /** Form field names for each financing option's terms, and where each lands in the saved listing. */
@@ -81,8 +83,9 @@ function validate(form: FormData, say: Say, declared?: { capacity: string | null
     description: data.description || undefined,
     financing: { ...checks, downpaymentPercent: dp, notes: data.financingNotes || undefined, terms: Object.keys(terms).length ? terms : undefined },
   });
-  if (!parsed.success || !seller.success || Object.keys(sellerErrors).length) {
-    const fe: Record<string, string> = { ...(parsed.success ? {} : fieldErrorsFrom(parsed.error, say)), ...sellerErrors };
+  const size = readSize(data, say);
+  if (!parsed.success || !seller.success || !size.ok || Object.keys(sellerErrors).length) {
+    const fe: Record<string, string> = { ...(parsed.success ? {} : fieldErrorsFrom(parsed.error, say)), ...sellerErrors, ...(size.ok ? {} : size.errors) };
     // Map nested schema paths to the form's field names.
     if (fe["price.amountMinor"]) fe.price = say("Enter the price in pesos, e.g. 4500000", "Ilagay ang presyo sa pesos, hal. 4500000");
     if (fe["reservationFee.amountMinor"]) fe.reservationFee = say("Enter a peso amount, e.g. 25000", "Maglagay ng amount sa pesos, hal. 25000");
@@ -94,7 +97,7 @@ function validate(form: FormData, say: Say, declared?: { capacity: string | null
     }
     return { ok: false as const, state: { fieldErrors: fe, data: { ...data, ...flagData(checks), isPublic: form.get("isPublic") === "on" ? "on" : "", sellerConfirm: form.get("sellerConfirm") === "on" ? "on" : "" } } };
   }
-  return { ok: true as const, value: parsed.data, seller: seller.data, isPublic: form.get("isPublic") === "on" };
+  return { ok: true as const, value: parsed.data, seller: seller.data, size: size.row, isPublic: form.get("isPublic") === "on" };
 }
 
 /**
@@ -170,7 +173,7 @@ export async function createProperty(_prev: FormState, form: FormData): Promise<
   // business_id comes from the server-side session, never from the form.
   const { data, error } = await supabase
     .from("properties")
-    .insert({ ...toRow(result.value, result.seller), map_query: map.pin, is_public: result.isPublic, business_id: biz.businessId, created_by: user.id })
+    .insert({ ...toRow(result.value, result.seller), ...result.size, map_query: map.pin, is_public: result.isPublic, business_id: biz.businessId, created_by: user.id })
     .select("id")
     .single();
   if (error) return { error: say("Couldn't save the property. Please try again.", "Hindi na-save ang property. Paki-try ulit."), data: readForm(form).data };
@@ -219,7 +222,7 @@ export async function updateProperty(id: string, _prev: FormState, form: FormDat
 
   const { data, error } = await supabase
     .from("properties")
-    .update({ ...toRow(result.value, result.seller), map_query: map.pin, is_public: result.isPublic, updated_at: new Date().toISOString() })
+    .update({ ...toRow(result.value, result.seller), ...result.size, map_query: map.pin, is_public: result.isPublic, updated_at: new Date().toISOString() })
     .eq("id", id)
     .eq("business_id", biz.businessId)
     .select("id");

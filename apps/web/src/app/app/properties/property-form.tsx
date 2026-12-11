@@ -91,6 +91,29 @@ export function PropertyForm({
           </div>
         </section>
 
+        <section aria-labelledby="size-title">
+          <h3 id="size-title" className="text-sm font-semibold">
+            {say("Size and rooms", "Size at rooms")} <span className="font-normal text-muted">{say("(optional)", "(optional)")}</span>
+          </h3>
+          <p className="mt-0.5 text-xs text-muted">
+            {say("Buyers ask for these first. They also let you compare your price with similar listings nearby in one click.", "Ito ang unang tinatanong ng buyers. Dahil dito, isang click na lang para i-compare ang presyo mo sa mga katulad na listing sa malapit.")}
+          </p>
+          <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <Field label="Floor area (sqm)" htmlFor="floorArea" error={e.floorArea}>
+              <Input id="floorArea" name="floorArea" inputMode="decimal" defaultValue={v.floorArea} placeholder="120" />
+            </Field>
+            <Field label="Lot area (sqm)" htmlFor="lotArea" error={e.lotArea}>
+              <Input id="lotArea" name="lotArea" inputMode="decimal" defaultValue={v.lotArea} placeholder="150" />
+            </Field>
+            <Field label="Bedrooms" htmlFor="bedrooms" error={e.bedrooms}>
+              <Input id="bedrooms" name="bedrooms" inputMode="numeric" defaultValue={v.bedrooms} placeholder="3" />
+            </Field>
+            <Field label="Bathrooms" htmlFor="bathrooms" error={e.bathrooms}>
+              <Input id="bathrooms" name="bathrooms" inputMode="numeric" defaultValue={v.bathrooms} placeholder="2" />
+            </Field>
+          </div>
+        </section>
+
         <section className="grid gap-4 sm:grid-cols-2">
           <Field label="Selling price (₱)" htmlFor="price" error={e.price}>
             <Input id="price" name="price" inputMode="decimal" defaultValue={v.price} placeholder="4,500,000" required />

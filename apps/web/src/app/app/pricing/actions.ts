@@ -9,6 +9,8 @@ import { requireBusiness, requireUser } from "@/lib/auth";
 import { fieldErrorsFrom } from "@/lib/form";
 import { DEFAULT_MODEL } from "@/lib/listing-assistant";
 import { businessPlan } from "@/lib/plan";
+import { priceChecksThisMonth } from "@/lib/plan-limits";
+import { PRICE_CHECK_CREDITS } from "@/lib/credit-rules";
 import {
   pricingInputSchema,
   researchPrice,
@@ -34,6 +36,8 @@ export type PriceState = {
   input?: PricingInput;
   /** Set when this is an earlier check for the same details, shown again and not counted. */
   reusedAt?: string;
+  /** AI credits this check took: 0 while the month's checks last. */
+  charged?: number;
 };
 
 /** Public MyHomeSeller listings of the same type in the same town, as extra context. */
@@ -60,14 +64,17 @@ async function ownListings(admin: NonNullable<ReturnType<typeof createAdminClien
   return (data ?? []).map((l) => ({ id: l.id as string, name: l.name as string, location: l.location as string, priceMinor: Number(l.price_minor) }));
 }
 
-/** One price check: takes one from the month's allowance, researches comparables, and gives the allowance back if nothing came of it. */
+/**
+ * One price check: takes one from the month's allowance (or, past it, AI credits),
+ * researches comparables, and takes nothing if nothing came of it.
+ */
 export async function checkPrice(propertyId: string | null, _prev: PriceState, form: FormData): Promise<PriceState> {
   const say = await appSay();
   const [biz, user] = await Promise.all([requireBusiness(), requireUser()]);
   const values = Object.fromEntries(FIELDS.map((k) => [k, String(form.get(k) ?? "")]));
   if (!can(biz.role, "property.update")) return { values, error: say("Your role can't run price checks.", "Hindi pwedeng mag-run ng price checks ang role mo.") };
   const plan = await businessPlan(biz.businessId);
-  if (plan.priceChecks === 0) return { values, error: say("The Pricing Advisor is part of the Agency plan. An owner can upgrade in Billing.", "Kasama ang Pricing Advisor sa Agency plan. Pwedeng mag-upgrade ang owner sa Billing.") };
+  if (plan.priceChecks === 0) return { values, error: say("Price checks come with the Basic, Pro and Agency plans. An owner can upgrade in Billing.", "Kasama ang price checks sa Basic, Pro at Agency plans. Pwedeng mag-upgrade ang owner sa Billing.") };
 
   const parsed = pricingInputSchema.safeParse(values);
   if (!parsed.success) return { values, fieldErrors: fieldErrorsFrom(parsed.error, say) };
@@ -105,6 +112,14 @@ export async function checkPrice(propertyId: string | null, _prev: PriceState, f
   const { data: allowed } = await supabase.rpc("consume_rate_limit", { p_bucket: "price_check", p_limit: 6, p_window_seconds: 3600 });
   if (allowed !== true) return { values, error: say("You've run several price checks this hour. Try again later.", "Ilang beses ka nang nag-price check ngayong oras. Subukan ulit mamaya.") };
 
+  // Past the month's checks, a check takes AI credits. Nobody is charged without having seen that on the button.
+  const credits = plan.priceChecks !== null && (await priceChecksThisMonth(admin, biz.businessId)) >= plan.priceChecks ? PRICE_CHECK_CREDITS : 0;
+  const usedUp = say(
+    `You've used this month's ${plan.priceChecks} price checks. They renew on the 1st. Until then each check takes ${PRICE_CHECK_CREDITS} AI credits, which an owner can add in Billing.`,
+    `Nagamit mo na ang ${plan.priceChecks} price checks ngayong buwan. Magre-renew sa a-uno. Hanggang doon, ${PRICE_CHECK_CREDITS} AI credits ang bawat check, na pwedeng idagdag ng owner sa Billing.`,
+  );
+  if (credits > 0 && form.get("useCredits") !== "yes") return { values, error: usedUp };
+
   const property = propertyId && UUID.test(propertyId) ? propertyId : null;
   const { data: checkId } = await admin.rpc("price_check_start", {
     p_business: biz.businessId,
@@ -112,8 +127,9 @@ export async function checkPrice(propertyId: string | null, _prev: PriceState, f
     p_limit: plan.priceChecks,
     p_property: property,
     p_input: input,
+    p_credits: credits,
   });
-  if (!checkId) return { values, error: say(`You've used this month's ${plan.priceChecks} price checks. They renew on the 1st.`, `Nagamit mo na ang ${plan.priceChecks} price checks ngayong buwan. Magre-renew sa a-uno.`) };
+  if (!checkId) return { values, error: usedUp };
 
   let report: PricingReport | null = null;
   try {
@@ -127,9 +143,9 @@ export async function checkPrice(propertyId: string | null, _prev: PriceState, f
     await admin.from("price_checks").delete().eq("id", checkId).eq("business_id", biz.businessId);
     return { values, error: say("Couldn't find enough similar listings for that, even in nearby towns. Add the town and province to the address and check the area, then try again. This check wasn't counted.", "Kulang ang nahanap na katulad na listing, kahit sa mga kalapit na bayan. Idagdag ang town at province sa address at i-check ang area, tapos subukan ulit. Hindi binilang ang check na ito.") };
   }
-  await admin.from("price_checks").update({ result: report }).eq("id", checkId).eq("business_id", biz.businessId);
+  const { data: charged } = await admin.rpc("price_check_finish", { p_check: checkId, p_business: biz.businessId, p_result: report });
   revalidatePath("/app/pricing");
-  return { values, report, input };
+  return { values, report, input, charged: Math.max(0, Number(charged ?? 0)) };
 }
 
 /** The owner picks a price for a listing. Any price is theirs to set; the options are only suggestions. */

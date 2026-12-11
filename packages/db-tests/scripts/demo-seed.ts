@@ -103,7 +103,7 @@ const priceCheck = (expectedSale: number, median: number) => ({
   comparables: [],
   pricePerSqm: { low: Math.round(median * 0.86), median, high: Math.round(median * 1.17), count: 6, of: "floor" },
   range: { low: Math.round(expectedSale * 0.97), high: Math.round(expectedSale * 1.16) },
-  typicalAsking: Math.round(expectedSale / 0.93),
+  typicalAsking: Math.round(expectedSale / 0.93 / 1_000_000) * 1_000_000,
   expectedSale,
   options: { fast: Math.round(expectedSale * 0.97), market: Math.round(expectedSale * 1.05), premium: Math.round(expectedSale * 1.1) },
   adjustment: { percent: 0, reason: "Typical condition for the area." },
@@ -153,6 +153,10 @@ for (const l of LISTINGS) {
     const path = `${l.biz}/${id(l.n)}/${i}-${file}`;
     await q(`insert into public.property_media (property_id, business_id, storage_path, thumb_path, kind, sort_order, width, height) values ($1, $2, $3, $3, 'photo', $4, $5, $6)`, [id(l.n), l.biz, path, i, size[file]![0], size[file]![1]]);
   }
+}
+// Size and rooms, as each description states them (the lots have a lot area only).
+for (const [n, floor, lot, beds, baths] of [[101, 95, 120, 3, 2], [102, 58, null, 2, null], [103, 78, 60, 3, 2], [104, null, 150, null, null], [105, 180, 240, 4, 3], [106, 24, null, 0, null], [111, null, 200, null, null], [112, null, null, 3, null], [121, null, 120, null, null]] as const) {
+  await q(`update public.properties set floor_area_sqm = $2, lot_area_sqm = $3, bedrooms = $4, bathrooms = $5 where id = $1`, [id(n), floor, lot, beds, baths]);
 }
 await q(`insert into public.listing_floors (property_id, business_id, min_price_minor, accept_price_minor, updated_by) values ($1, $2, 600000000, 630000000, $3)`, [id(101), SAMPLE, MARIA]).catch(() => undefined);
 

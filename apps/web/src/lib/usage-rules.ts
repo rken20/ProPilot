@@ -37,10 +37,10 @@ export const USAGE_LABEL: Record<
       "Hanggang doon, wala munang madadagdag na buyer ang Buyer Finder.",
   },
   priceChecks: {
-    name: "Pricing Advisor",
+    name: "Price comparison",
     unit: "price checks",
-    whenOut: "No more price checks can run until then.",
-    whenOutTl: "Hanggang doon, wala munang price check na magagawa.",
+    whenOut: "Until then, each further check takes 50 AI credits.",
+    whenOutTl: "Hanggang doon, 50 AI credits ang bawat dagdag na check.",
   },
   videoAds: {
     name: "Video Ad Maker",
@@ -66,6 +66,13 @@ type Limits = {
 
 /** Allowances that AI credits can carry on past. */
 export const CREDIT_KEYS: readonly UsageKey[] = ["replies", "ask"];
+
+/**
+ * Whether an allowance running low is worth a notice or an email. Price checks
+ * on Basic and Pro are a handful a month, and the button itself says how many
+ * are left, so only Agency's 20 raise one.
+ */
+export const raisesAlert = (item: Pick<UsageItem, "key" | "limit">) => !(item.key === "priceChecks" && item.limit < 10);
 
 /** One item per allowance the plan includes with a limit. Unlimited (null) and not included (0) are left out. */
 export function usageItems(plan: Limits, used: Record<UsageKey, number>): UsageItem[] {

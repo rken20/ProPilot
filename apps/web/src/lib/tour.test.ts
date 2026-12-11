@@ -53,7 +53,7 @@ describe("the steps", () => {
 
   it("folds the AI into the Leads and Messages stops for a new paid user, then shows the plan's tools", () => {
     const steps = tourSteps({ welcome: true, tiers: ["basic", "pro"] }, ctx, say);
-    expect(targets(steps)).toEqual(["-", "nav-properties", "add-property", "nav-pipeline", "nav-inbox", "nav-settings", "get-app", "-", "ask", "follow-ups", "marketing", "-", "-"]);
+    expect(targets(steps)).toEqual(["-", "nav-properties", "add-property", "nav-pipeline", "nav-inbox", "nav-settings", "get-app", "-", "pricing", "ask", "follow-ups", "marketing", "-", "-"]);
     expect(steps.find((s) => s.target === "nav-inbox")!.body).toContain("6,000 replies a month");
     expect(steps.find((s) => s.target === "nav-pipeline")!.body).toContain("Hot, Warm or Cold");
   });
@@ -62,9 +62,8 @@ describe("the steps", () => {
     const agency = { name: "Agency", aiReplies: 15000, homeFinderBuyers: 60, videoAds: 30, priceChecks: 20, teamMembers: 15 };
     const steps = tourSteps({ welcome: false, tiers: ["agency"] }, { ...ctx, plan: agency }, say);
     expect(steps[0]!.title).toBe("You're on Agency now, Maria!");
-    expect(targets(steps)).toEqual(["-", "pricing", "-", "-"]);
-    expect(steps[1]!.body).toContain("20 checks a month");
-    expect(steps[2]!.body).toBe("Up to 15 people, 15,000 AI replies and 60 Buyer Finder buyers a month.");
+    expect(targets(steps)).toEqual(["-", "-", "-"]);
+    expect(steps[1]!.body).toBe("Up to 15 people, 15,000 AI replies, 60 Buyer Finder buyers and 20 price checks a month.");
   });
 
   it("leaves owner-only steps out for agents", () => {

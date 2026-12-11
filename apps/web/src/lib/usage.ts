@@ -9,6 +9,7 @@ import { creditBalance } from "./ai-credits";
 import {
   CREDIT_KEYS,
   crossed,
+  raisesAlert,
   nextPlan,
   usageItems,
   usageSentence,
@@ -80,7 +81,7 @@ export async function sendUsageEmails(admin: SupabaseClient, appOrigin: string, 
         businessUsage(admin, businessId, plan, today.toISOString()),
         businessUsage(admin, businessId, plan, yesterday.toISOString()),
       ]);
-      const news = atToday.filter((item) => crossed(atYesterday.find((y) => y.key === item.key)?.used ?? 0, item.used, item.limit));
+      const news = atToday.filter((item) => raisesAlert(item) && crossed(atYesterday.find((y) => y.key === item.key)?.used ?? 0, item.used, item.limit));
       if (!news.length) continue;
 
       const { data: members } = await admin.from("business_members").select("user_id").eq("business_id", businessId).eq("status", "active").in("role", ["owner", "admin"]);

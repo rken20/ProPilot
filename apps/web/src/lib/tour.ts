@@ -164,6 +164,14 @@ export function tourSteps(due: { welcome: boolean; tiers: readonly TourTier[] },
         ),
       },
       {
+        target: "pricing",
+        title: say("Compare your price", "I-compare ang presyo mo"),
+        body: say(
+          `When you add a property, one button compares your price with similar listings nearby: ${n(p.priceChecks)} checks a month. You still decide the price.`,
+          `Pag nag-add ka ng property, isang button lang para i-compare ang presyo mo sa mga katulad na listing sa paligid: ${n(p.priceChecks)} checks kada buwan. Ikaw pa rin ang magdedesisyon ng presyo.`,
+        ),
+      },
+      {
         target: "ask",
         title: "Ask MyHomeSeller",
         body: say(
@@ -210,18 +218,10 @@ export function tourSteps(due: { welcome: boolean; tiers: readonly TourTier[] },
   if (due.tiers.includes("agency")) {
     steps.push(
       {
-        target: "pricing",
-        title: "Pricing Advisor",
-        body: say(
-          `Get a suggested asking price from similar listings nearby: ${n(p.priceChecks)} checks a month. You still decide the price.`,
-          `Kumuha ng suggested asking price mula sa mga katulad na listing sa paligid: ${n(p.priceChecks)} checks kada buwan. Ikaw pa rin ang magdedesisyon ng presyo.`,
-        ),
-      },
-      {
         title: say("Room for your whole team", "May lugar para sa buong team mo"),
         body: say(
-          `Up to ${n(p.teamMembers)} people, ${n(p.aiReplies)} AI replies and ${n(p.homeFinderBuyers)} Buyer Finder buyers a month.`,
-          `Hanggang ${n(p.teamMembers)} tao, ${n(p.aiReplies)} AI replies at ${n(p.homeFinderBuyers)} Buyer Finder buyers kada buwan.`,
+          `Up to ${n(p.teamMembers)} people, ${n(p.aiReplies)} AI replies, ${n(p.homeFinderBuyers)} Buyer Finder buyers and ${n(p.priceChecks)} price checks a month.`,
+          `Hanggang ${n(p.teamMembers)} tao, ${n(p.aiReplies)} AI replies, ${n(p.homeFinderBuyers)} Buyer Finder buyers at ${n(p.priceChecks)} price checks kada buwan.`,
         ),
         ...(ctx.canManage ? { link: { href: "/app/team", label: say("Invite your team", "Mag-invite ng team") } } : {}),
       },

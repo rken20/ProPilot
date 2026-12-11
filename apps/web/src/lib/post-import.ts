@@ -33,6 +33,10 @@ export const FILL_TOOL: Anthropic.Tool = {
       location: { type: "string", description: "Barangay, city or development, as stated." },
       price_php: { type: "number" },
       reservation_fee_php: { type: "number" },
+      floor_area_sqm: { type: "number", description: "Floor area in square meters, only if stated." },
+      lot_area_sqm: { type: "number", description: "Lot area in square meters, only if stated." },
+      bedrooms: { type: "integer" },
+      bathrooms: { type: "integer" },
       bank_financing: { type: "boolean" },
       pag_ibig: { type: "boolean" },
       in_house_financing: { type: "boolean" },
@@ -57,6 +61,10 @@ const filled = z.object({
   location: clean(300).optional().catch(undefined),
   price_php: pesos.optional().catch(undefined),
   reservation_fee_php: pesos.optional().catch(undefined),
+  floor_area_sqm: z.number().min(5).max(100_000).optional().catch(undefined),
+  lot_area_sqm: z.number().min(5).max(10_000_000).optional().catch(undefined),
+  bedrooms: z.number().int().min(0).max(50).optional().catch(undefined),
+  bathrooms: z.number().int().min(0).max(50).optional().catch(undefined),
   bank_financing: z.boolean().optional().catch(undefined),
   pag_ibig: z.boolean().optional().catch(undefined),
   in_house_financing: z.boolean().optional().catch(undefined),
@@ -84,6 +92,10 @@ export function toFormValues(input: unknown): Record<string, string> {
   if (d.location) out.location = d.location;
   if (d.price_php) out.price = centavosToPesosInput(Math.round(d.price_php * 100));
   if (d.reservation_fee_php) out.reservationFee = centavosToPesosInput(Math.round(d.reservation_fee_php * 100));
+  if (d.floor_area_sqm !== undefined) out.floorArea = String(d.floor_area_sqm);
+  if (d.lot_area_sqm !== undefined) out.lotArea = String(d.lot_area_sqm);
+  if (d.bedrooms !== undefined) out.bedrooms = String(d.bedrooms);
+  if (d.bathrooms !== undefined) out.bathrooms = String(d.bathrooms);
   if (d.bank_financing) out.bankFinancing = "on";
   if (d.pag_ibig) out.pagIbig = "on";
   if (d.in_house_financing) out.inHouse = "on";

@@ -4,7 +4,10 @@ import { can } from "@propilot/shared";
 import { IconTitle, PageHeader, buttonClass } from "@/components/ui";
 import { Icon3d } from "@/components/icon-3d";
 import { requireBusiness } from "@/lib/auth";
-import { manilaMonthStart } from "@/lib/matching";
+import { priceChecksThisMonth } from "@/lib/plan-limits";
+import { creditBalance } from "@/lib/ai-credits";
+import { sizeValues } from "@/lib/property-size";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { formatPeso } from "@/lib/money";
 import { businessPlan } from "@/lib/plan";
 import { PRICING_TYPES, PRICING_TYPE_LABEL, type PricingReport } from "@/lib/pricing-advisor";
@@ -26,7 +29,7 @@ export default async function PricingPage({ searchParams }: PageProps<"/app/pric
   const header = (
     <PageHeader icon3d="money" tone="lemon"
       title="Pricing Advisor"
-      description={say("Tell it about a property and the AI researches similar listings nearby, then suggests a price range and three asking prices. You decide the final price.", "Ikwento ang property at ire-research ng AI ang mga katulad na listing sa malapit, tapos magsa-suggest ng price range at tatlong asking price. Ikaw pa rin ang magde-decide ng final price.")}
+      description={say("Tell it about a property and the AI researches similar listings nearby, shows how your price compares, and suggests a price range and three asking prices. You decide the final price.", "Ikwento ang property at ire-research ng AI ang mga katulad na listing sa malapit, ipapakita kung paano nagko-compare ang presyo mo, at magsa-suggest ng price range at tatlong asking price. Ikaw pa rin ang magde-decide ng final price.")}
     />
   );
 
@@ -37,17 +40,17 @@ export default async function PricingPage({ searchParams }: PageProps<"/app/pric
         <section className="flex flex-wrap items-center gap-5 rounded-[1.5rem] bg-tile-lavender p-6 sm:p-8">
           <Icon3d name="money" size={72} />
           <div className="min-w-0 flex-1 basis-64">
-            <h2 className="text-xl font-extrabold tracking-tight">Part of the Agency plan</h2>
+            <h2 className="text-xl font-extrabold tracking-tight">{say("Part of the Basic, Pro and Agency plans", "Kasama sa Basic, Pro at Agency plans")}</h2>
             <p className="mt-1 max-w-xl text-sm text-ink/80">
               {say(
-                "Agency includes 20 price checks a month. Each one finds comparable listings in the same area, works out the price per square meter, and gives you the expected selling price and a Sell fast, List and Premium price, with a link to every listing it used.",
-                "May 20 price checks kada buwan ang Agency. Bawat isa, naghahanap ng comparable listings sa parehong area, kino-compute ang presyo per square meter, at nagbibigay ng inaasahang bentahan at Sell fast, List at Premium price, na may link sa bawat listing na ginamit.",
+                "Basic includes 2 price checks a month, Pro 5 and Agency 20. Each one finds comparable listings in the same area, tells you how your price compares, and gives you the expected selling price and a Sell fast, List and Premium price, with a link to every listing it used.",
+                "May 2 price checks kada buwan ang Basic, 5 ang Pro at 20 ang Agency. Bawat isa, naghahanap ng comparable listings sa parehong area, sinasabi kung paano nagko-compare ang presyo mo, at nagbibigay ng inaasahang bentahan at Sell fast, List at Premium price, na may link sa bawat listing na ginamit.",
               )}
             </p>
           </div>
           {can(biz.role, "billing.view") ? (
             <Link href="/app/billing" className={buttonClass("primary")}>
-              See the Agency plan
+              {say("See the plans", "Tingnan ang plans")}
             </Link>
           ) : null}
         </section>
@@ -57,11 +60,14 @@ export default async function PricingPage({ searchParams }: PageProps<"/app/pric
 
   const [{ data: property }, { count: used }, { data: recent }] = await Promise.all([
     propertyId
-      ? supabase.from("properties").select("id, name, type, location, price_minor").eq("id", propertyId).eq("business_id", biz.businessId).maybeSingle()
+      ? supabase.from("properties").select("id, name, type, location, price_minor, floor_area_sqm, lot_area_sqm, bedrooms, bathrooms").eq("id", propertyId).eq("business_id", biz.businessId).maybeSingle()
       : Promise.resolve({ data: null }),
-    supabase.from("price_checks").select("id", { count: "exact", head: true }).eq("business_id", biz.businessId).gte("created_at", manilaMonthStart()),
+    priceChecksThisMonth(supabase, biz.businessId).then((count) => ({ count })),
     supabase.from("price_checks").select("id, input, result, created_at").eq("business_id", biz.businessId).not("result", "is", null).order("created_at", { ascending: false }).limit(5),
   ]);
+  // Past the month's checks a check takes AI credits. Read on the server, so agents (who can't see the credit lots) are shown it too.
+  const creditAdmin = plan.priceChecks !== null && (used ?? 0) >= plan.priceChecks ? createAdminClient() : null;
+  const credits = creditAdmin ? await creditBalance(creditAdmin, biz.businessId) : 0;
   const prefillType = property && (PRICING_TYPES as readonly string[]).includes(property.type as string) ? (property.type as string) : "";
 
   return (
@@ -71,8 +77,10 @@ export default async function PricingPage({ searchParams }: PageProps<"/app/pric
         canRun={can(biz.role, "property.update")}
         used={used ?? 0}
         limit={plan.priceChecks}
+        credits={credits}
+        canSeeBilling={can(biz.role, "billing.view")}
         property={property ? { id: property.id as string, name: property.name as string, priceMinor: Number(property.price_minor) } : null}
-        initial={{ location: (property?.location as string | undefined) ?? "", type: prefillType }}
+        initial={{ location: (property?.location as string | undefined) ?? "", type: prefillType, ...(property ? sizeValues(property) : {}) }}
       />
 
       {recent?.length ? (

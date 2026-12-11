@@ -26,3 +26,9 @@ export async function aiRepliesThisMonth(db: SupabaseClient, businessId: string)
     .gte("created_at", manilaMonthStart());
   return count ?? 0;
 }
+
+/** Price checks counted against this month's allowance (Manila calendar month). Checks paid with AI credits aren't. */
+export async function priceChecksThisMonth(db: SupabaseClient, businessId: string): Promise<number> {
+  const { count } = await db.from("price_checks").select("id", { count: "exact", head: true }).eq("business_id", businessId).eq("credits", 0).gte("created_at", manilaMonthStart());
+  return count ?? 0;
+}
