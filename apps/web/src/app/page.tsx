@@ -16,11 +16,27 @@ import { DemoStart } from "@/demo/start";
 import { Icon3d, type Icon3dName } from "@/components/icon-3d";
 import { HeroChat } from "./_home/hero-chat";
 import { PlanCards } from "./_home/plan-cards";
-import { ScrollHero } from "./_home/scroll-hero";
+import { Pop, PopHero } from "./_home/pop-hero";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 const wrap = "mx-auto w-full max-w-6xl px-6 lg:px-8";
+
+/** The four things the opening's phone offers. Each is a real screen in the app. */
+const PHONE_TILES: Array<{ icon: Icon3dName; tile: string; label: [string, string] }> = [
+  { icon: "camera", tile: "bg-tile-lavender", label: ["Make a property video", "Gumawa ng property video"] },
+  { icon: "search", tile: "bg-tile-mint", label: ["Find buyers with AI", "Maghanap ng buyers gamit ang AI"] },
+  { icon: "chart", tile: "bg-tile-sky", label: ["Track your leads", "I-track ang leads mo"] },
+  { icon: "money", tile: "bg-tile-peach", label: ["Compare your price", "I-compare ang presyo mo"] },
+];
+
+/** What pops up along the bottom of the opening: four features, in the app's own tile colours. */
+const HERO_BADGES: Array<{ icon: Icon3dName; tile: string; label: [string, string] }> = [
+  { icon: "camera", tile: "bg-tile-lavender", label: ["Property video ads", "Property video ads"] },
+  { icon: "target", tile: "bg-tile-mint", label: ["Find the right buyers", "Hanapin ang tamang buyers"] },
+  { icon: "chat", tile: "bg-tile-peach", label: ["AI answers every inquiry", "AI ang sasagot sa bawat inquiry"] },
+  { icon: "chart", tile: "bg-tile-sky", label: ["Lead scores and reports", "Lead scores at reports"] },
+];
 const screen = "flex flex-col justify-center py-16 lg:py-20";
 
 /** Four facts in the dashboard's key-number tiles. Each one is true of the product as sold. */
@@ -45,99 +61,114 @@ export default async function Home() {
       </a>
 
       <main id="main">
-        {/* Opening: a house builds itself as the visitor scrolls, with the pitch in three beats over it. */}
-        <ScrollHero
+        {/* Opening: a lawn where the house, the robot, the phone and the features pop up as the visitor scrolls. */}
+        <PopHero
           header={
-            <header className={`${wrap} sh-header flex items-center justify-between py-5`}>
-              <Link href="/" aria-label="MyHomeSeller home">
-                <Logo className="text-white" tone="dark" />
-              </Link>
-              <nav className="flex items-center gap-1.5">
-                <Link href="/properties" className="sh-link">
-                  Properties
+            <header className="ph-header">
+              <div className={`${wrap} flex items-center justify-between py-4`}>
+                <Link href="/" aria-label="MyHomeSeller home">
+                  <Logo className="text-white" tone="dark" />
                 </Link>
-                <Link href="/get-app" className="sh-link max-sm:hidden">
-                  Get the App
-                </Link>
-                <Link href="/login" className="sh-link">
-                  Log In
-                </Link>
-                {configured ? (
-                  <Link href="/signup" className={buttonClass("primary", "ml-1.5 min-h-11 max-sm:hidden")}>
-                    Create an Account
+                <nav className="flex items-center gap-1.5">
+                  <Link href="/properties" className="ph-link">
+                    Properties
                   </Link>
-                ) : null}
-              </nav>
+                  <Link href="/get-app" className="ph-link max-sm:hidden">
+                    Get the App
+                  </Link>
+                  <Link href="/login" className="ph-link">
+                    Log In
+                  </Link>
+                  {configured ? (
+                    <Link href="/signup" className={buttonClass("sun", "ml-1.5 min-h-11 max-sm:hidden")}>
+                      Create an Account
+                    </Link>
+                  ) : null}
+                </nav>
+              </div>
             </header>
           }
           lead={
             <div className={wrap}>
-              <div className="sh-copy pp-stagger">
+              <div className="ph-copy pp-stagger">
                 <p
                   style={{ "--i": 0 } as React.CSSProperties}
                   className="inline-flex items-center gap-1.5 rounded-full border border-[#9fdcb8] bg-[#e2f6ea] px-3.5 py-1 text-sm font-bold text-[#0a6d39] max-sm:hidden"
                 >
                   <CircleCheck className="size-4.5 fill-[#12a356] text-white" aria-hidden /> Free to start, AI from ₱499 a month
                 </p>
-                <h1 style={{ "--i": 1 } as React.CSSProperties} className="sh-h1 font-display sm:mt-5">
+                <h1 style={{ "--i": 1 } as React.CSSProperties} className="ph-h1 font-display sm:mt-4">
                   The AI Sales Assistant for Property Owners and Agents
                 </h1>
-                <p style={{ "--i": 2 } as React.CSSProperties} className="sh-sub">
+                <p style={{ "--i": 2 } as React.CSSProperties} className="ph-sub">
                   {say(
                     "It answers buyers on Messenger and on your listing's page day and night, using only the details you entered.",
                     "Sumasagot ito sa buyers sa Messenger at sa page ng listing mo, araw at gabi, gamit lang ang details na nilagay mo.",
                   )}
                 </p>
                 {configured ? (
-                  <div style={{ "--i": 3 } as React.CSSProperties}>
-                    <div className="mt-6 flex flex-col gap-3 sm:mt-8 sm:flex-row">
-                      <Link href="/signup" className={buttonClass("sun", "min-h-12 px-7 text-[15px]")}>
-                        Create Your Free Account <ArrowRight className="size-4" aria-hidden />
-                      </Link>
-                      <Link href="#plans" className="sh-outline max-sm:hidden">
-                        See the Plans
-                      </Link>
-                    </div>
-                    <p className="mt-5 text-sm text-white/60 max-lg:hidden">{say("Made in the Philippines, for Pag-IBIG, bank and in-house financing.", "Gawang Pinoy, para sa Pag-IBIG, bank at in-house financing.")}</p>
+                  <div style={{ "--i": 3 } as React.CSSProperties} className="mt-5 flex flex-col gap-3 sm:flex-row">
+                    <Link href="/signup" className={buttonClass("sun", "min-h-12 px-7 text-[15px]")}>
+                      Create Your Free Account <ArrowRight className="size-4" aria-hidden />
+                    </Link>
+                    <Link href="#plans" className="ph-outline max-sm:hidden">
+                      See the Plans
+                    </Link>
                   </div>
                 ) : (
-                  <p className="mt-9 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+                  <p className="mt-6 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
                     Supabase isn&apos;t connected yet. Set the environment variables listed in <code>.env.example</code>.
                   </p>
                 )}
               </div>
             </div>
           }
-          second={
-            <div className={wrap}>
-              <div className="sh-copy sh-copy-far">
-                <h2 className="sh-h2 font-display">It Gets to Know Every Buyer</h2>
-                <p className="sh-sub">
-                  {say(
-                    "As it chats, it notes each buyer's budget, preferred area and timing, and scores the lead for you.",
-                    "Habang nakikipag-chat, tinatandaan nito ang budget, gustong area at timing ng bawat buyer, at binibigyan nito ng score ang lead para sa'yo.",
-                  )}
+          bubble={
+            <>
+              {say("Sell", "Benta")} <em>{say("faster", "nang mas mabilis")}</em>. {say("Get", "Kumuha ng")} <em>{say("more buyers", "mas maraming buyer")}</em>.
+            </>
+          }
+          phone={
+            <div className="ph-phone-frame">
+              <div className="flex items-center justify-between px-1">
+                <Logo className="scale-[0.8] origin-left" />
+              </div>
+              <div className="ph-phone-card">
+                <p className="flex items-center justify-between gap-2 text-[0.72rem] font-bold">
+                  {say("Your AI agent", "AI agent mo")}
+                  <span className="rounded-full bg-white/20 px-2 py-0.5 text-[0.62rem]">Active 24/7</span>
                 </p>
+                <div className="ph-chat">
+                  <Pop at={0.48} as="p" className="ph-chat-buyer">
+                    {say("Hi! Is this still available? Can I use Pag-IBIG?", "Hi! Available pa po ba? Pwede po ba sa Pag-IBIG?")}
+                  </Pop>
+                  <Pop at={0.54} as="p" className="ph-chat-ai">
+                    {say("Yes, it's still available, and Pag-IBIG is accepted.", "Opo, available pa, at pwede po sa Pag-IBIG.")}
+                  </Pop>
+                </div>
+              </div>
+              <div className="ph-tiles">
+                {PHONE_TILES.map((t, i) => (
+                  <Pop key={t.icon} at={0.6 + i * 0.04} className={`ph-tile ${t.tile}`}>
+                    <Icon3d name={t.icon} size={46} />
+                    {say(...t.label)}
+                  </Pop>
+                ))}
               </div>
             </div>
           }
-          third={
-            <div className={wrap}>
-              <div className="sh-copy">
-                <h2 className="sh-h2 font-display">Then It Shows You Who Fits Each Property</h2>
-                <p className="sh-sub">{say("Open your dashboard and call the right buyer first.", "Buksan ang dashboard mo at ang tamang buyer ang unahin mong tawagan.")}</p>
-                {configured ? (
-                  <Link href="/signup" className={buttonClass("sun", "mt-6 min-h-12 px-7 text-[15px] sm:mt-8")}>
-                    Create Your Free Account <ArrowRight className="size-4" aria-hidden />
-                  </Link>
-                ) : null}
-              </div>
-            </div>
-          }
-          soundLabels={{ on: "Sound On", off: "Sound Off", waiting: "Tap for Sound" }}
-          mascot={
-            // eslint-disable-next-line @next/next/no-img-element -- pre-sized static art
-            <img src="/images/dashboard/mascot.webp" alt="" width={641} height={720} loading="lazy" />
+          badges={HERO_BADGES.map((b, i) => (
+            <Pop key={b.icon} as="li" at={0.78 + i * 0.04} narrow={0.52 + i * 0.1} className={`ph-badge ${b.tile}`}>
+              <Icon3d name={b.icon} size={34} />
+              <span>{say(...b.label)}</span>
+            </Pop>
+          ))}
+          cta={
+            configured ? (
+              <Link href="/signup" className={buttonClass("sun", "min-h-12 px-7 text-[15px]")}>
+                {say("Get Started Today", "Magsimula Ngayon")} <ArrowRight className="size-4" aria-hidden />
+              </Link>
+            ) : null
           }
         />
 
