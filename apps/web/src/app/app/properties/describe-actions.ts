@@ -1,7 +1,7 @@
 "use server";
 
+import { meteredAnthropic } from "@/lib/api-usage";
 import { appSay } from "@/lib/lang-server";
-import Anthropic from "@anthropic-ai/sdk";
 import { can } from "@propilot/shared";
 import { requireBusiness } from "@/lib/auth";
 import { writeDescription, type DescriptionFacts } from "@/lib/listing-description";
@@ -41,7 +41,7 @@ export async function draftDescription(raw: Partial<DescriptionFacts>): Promise<
   if (allowed !== true) return { error: say("You've written a lot of descriptions this hour. Please try again later.", "Marami ka nang naisulat na description ngayong oras. Paki-try ulit mamaya.") };
 
   try {
-    const text = await writeDescription(new Anthropic({ apiKey }), process.env.ANTHROPIC_MODEL || DEFAULT_MODEL, facts);
+    const text = await writeDescription(meteredAnthropic({ apiKey }, { feature: "writing", businessId: biz.businessId }), process.env.ANTHROPIC_MODEL || DEFAULT_MODEL, facts);
     return text ? { text } : { error: say("The AI didn't return a description. Please try again.", "Walang ibinalik na description ang AI. Paki-try ulit.") };
   } catch (e) {
     console.error("[describe] failed:", e instanceof Error ? e.message : String(e));

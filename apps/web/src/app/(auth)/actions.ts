@@ -9,6 +9,7 @@ import { isGoogleEnabled } from "@/lib/auth-providers";
 import { fieldErrorsFrom, safeNext, str, type FormState } from "@/lib/form";
 import { createClient } from "@/lib/supabase/server";
 import { loginEmail, usernameOf } from "@/lib/username-login";
+import { TERMS_VERSION } from "@/lib/legal";
 
 export async function signUp(_prev: FormState, form: FormData): Promise<FormState> {
   const say = await siteSay();
@@ -20,6 +21,10 @@ export async function signUp(_prev: FormState, form: FormData): Promise<FormStat
   });
   const data = { fullName: str(form, "fullName"), email: str(form, "email") };
   if (!parsed.success) return { fieldErrors: fieldErrorsFrom(parsed.error, say), data };
+  // The box is required in the browser; this is for a form sent without it.
+  if (form.get("agree") !== "yes") {
+    return { fieldErrors: { agree: say("Please agree to the Terms of Use and Privacy Policy to create an account.", "Paki-agree muna sa Terms of Use at Privacy Policy para makagawa ng account.") }, data };
+  }
 
   const next = safeNext(str(form, "next"), "/onboarding");
   const supabase = await createClient();
@@ -27,7 +32,8 @@ export async function signUp(_prev: FormState, form: FormData): Promise<FormStat
     email: parsed.data.email,
     password: parsed.data.password,
     options: {
-      data: { full_name: parsed.data.fullName, account_type: "agent" },
+      // The version agreed to is saved with the new account, with the time, by the database.
+      data: { full_name: parsed.data.fullName, account_type: "agent", terms_version: TERMS_VERSION },
       emailRedirectTo: `${await getOrigin()}/auth/callback?next=${encodeURIComponent(next)}`,
     },
   });

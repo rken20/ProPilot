@@ -457,6 +457,26 @@ function rpcResult(name: string, args: Row): unknown {
       const q = String(args.p_search ?? "").trim().toLowerCase();
       return q ? all.filter((a) => JSON.stringify(a).toLowerCase().includes(q)) : all;
     }
+    case "my_support_requests":
+      return (d.tables.support_requests ?? [])
+        .filter((r) => r.user_id === d.me)
+        .sort((x, y) => String(y.created_at).localeCompare(String(x.created_at)))
+        .map((r) => ({ ref: r.ref, created_at: r.created_at, category: r.category, message: r.message, status: r.status, resolved_at: r.resolved_at }));
+    case "api_usage_by": {
+      // The same sums the database function makes: by model and one more thing.
+      const by = String(args.p_by ?? "all");
+      const sums = new Map<string, Row>();
+      const fields = ["calls", "errors", "input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens", "web_searches"];
+      for (const u of d.tables.api_usage ?? []) {
+        if ((args.p_from && String(u.day) < String(args.p_from)) || (args.p_to && String(u.day) > String(args.p_to))) continue;
+        const key = by === "feature" ? String(u.feature) : by === "business" ? String(u.business_id) : by === "day" ? String(u.day) : "";
+        const id = `${u.provider}|${u.model}|${key}`;
+        const sum = sums.get(id) ?? { provider: u.provider, model: u.model, key, ...Object.fromEntries(fields.map((f) => [f, 0])) };
+        for (const f of fields) sum[f] = Number(sum[f]) + Number(u[f] ?? 0);
+        sums.set(id, sum);
+      }
+      return [...sums.values()];
+    }
     case "get_listing":
     case "get_listing_media":
       return byListing(name);

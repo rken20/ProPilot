@@ -1,7 +1,7 @@
 "use server";
 
+import { meteredAnthropic } from "@/lib/api-usage";
 import { appSay } from "@/lib/lang-server";
-import Anthropic from "@anthropic-ai/sdk";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { can } from "@propilot/shared";
@@ -134,7 +134,7 @@ export async function checkPrice(propertyId: string | null, _prev: PriceState, f
   let report: PricingReport | null = null;
   try {
     const own = await ownListings(admin, input, property);
-    report = await researchPrice(new Anthropic({ apiKey, timeout: 55_000, maxRetries: 0 }), process.env.ANTHROPIC_MODEL || DEFAULT_MODEL, input, own, publicListingPath);
+    report = await researchPrice(meteredAnthropic({ apiKey, timeout: 55_000, maxRetries: 0 }, { feature: "price_check", businessId: biz.businessId }), process.env.ANTHROPIC_MODEL || DEFAULT_MODEL, input, own, publicListingPath);
   } catch (e) {
     console.error("price check failed", e instanceof Error ? e.message : e);
   }

@@ -1,6 +1,7 @@
 import "server-only";
 import { usernameOf } from "./username-login";
 import { DEMO } from "@/lib/demo";
+import { recordEmail } from "@/lib/api-usage";
 
 /**
  * Transactional email. Uses Resend when RESEND_API_KEY is set, otherwise SMTP
@@ -35,6 +36,7 @@ export async function sendEmail(email: Email, fetchImpl: typeof fetch = fetch): 
       headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({ from: fromAddress(), to, subject: email.subject, text: email.text, html: email.html, reply_to: email.replyTo }),
     });
+    await recordEmail(res.ok);
     return res.ok ? { sent: true } : { sent: false, reason: `resend ${res.status}` };
   }
 

@@ -25,6 +25,23 @@ export function SignUpForm({ next }: { next?: string }) {
       <Field label="Password" htmlFor="password" error={state.fieldErrors?.password} hint={say("At least 10 characters", "Hindi bababa sa 10 characters")}>
         <Input id="password" name="password" type="password" autoComplete="new-password" required />
       </Field>
+      <div>
+        <label className="flex items-start gap-2.5 text-sm text-ink/85">
+          <input type="checkbox" name="agree" value="yes" required className="mt-0.5 size-4 shrink-0 rounded border-zinc-400 accent-[var(--color-brand-600)]" />
+          <span>
+            {say("I agree to the", "Sang-ayon ako sa")}{" "}
+            <Link href="/terms" target="_blank" className="font-semibold text-grape-700 hover:underline">
+              Terms of Use
+            </Link>{" "}
+            {say("and the", "at sa")}{" "}
+            <Link href="/privacy" target="_blank" className="font-semibold text-grape-700 hover:underline">
+              Privacy Policy
+            </Link>
+            .
+          </span>
+        </label>
+        {state.fieldErrors?.agree ? <p className="mt-1 text-sm text-red-700">{state.fieldErrors.agree}</p> : null}
+      </div>
       <SubmitButton className="w-full" pendingText="Creating account…">
         Create account
       </SubmitButton>

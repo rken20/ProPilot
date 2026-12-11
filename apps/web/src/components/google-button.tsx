@@ -1,4 +1,5 @@
 import { signInWithGoogle } from "@/app/(auth)/actions";
+import Link from "next/link";
 import { isGoogleEnabled } from "@/lib/auth-providers";
 
 /**
@@ -20,6 +21,17 @@ export async function GoogleButton({ next }: { next?: string }) {
           </span>
           Continue with Google
         </button>
+        <p className="mt-2 text-center text-xs text-muted">
+          By continuing with Google you agree to the{" "}
+          <Link href="/terms" target="_blank" className="font-semibold text-grape-700 hover:underline">
+            Terms of Use
+          </Link>{" "}
+          and{" "}
+          <Link href="/privacy" target="_blank" className="font-semibold text-grape-700 hover:underline">
+            Privacy Policy
+          </Link>
+          .
+        </p>
       </form>
       <OrDivider />
     </>

@@ -1,7 +1,7 @@
 "use server";
 
+import { meteredAnthropic } from "@/lib/api-usage";
 import { appLang, appSay } from "@/lib/lang-server";
-import Anthropic from "@anthropic-ai/sdk";
 import { can } from "@propilot/shared";
 import { getProfile, requireBusiness } from "@/lib/auth";
 import { agentAnswer, sanitizeAgentHistory, type AgentTools, type AgentTurn } from "@/lib/agent-assistant";
@@ -187,7 +187,7 @@ export async function askAgentAssistant(raw: AgentTurn[]): Promise<{ reply?: str
   const profile = await getProfile();
   try {
     const reply = await agentAnswer(
-      new Anthropic({ apiKey }),
+      meteredAnthropic({ apiKey }, { feature: "ask", businessId: biz.businessId }),
       process.env.ANTHROPIC_MODEL || DEFAULT_MODEL,
       {
         name: profile?.full_name || "a teammate",

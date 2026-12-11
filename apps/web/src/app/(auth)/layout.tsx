@@ -1,3 +1,4 @@
+import { LegalLinks } from "@/components/legal";
 import { siteLang } from "@/lib/lang-server";
 import { sayIn } from "@/lib/lang";
 import { SiteLangToggle } from "@/components/site-lang-toggle";
@@ -45,7 +46,8 @@ export default async function AuthLayout({ children }: LayoutProps<"/">) {
             <Logo />
           </Link>
           {children}
-          <div className="mt-8 text-center lg:hidden">
+          <LegalLinks className="mt-8 justify-center" />
+          <div className="mt-6 text-center lg:hidden">
             <SiteLangToggle lang={lang} />
           </div>
         </div>

@@ -70,6 +70,9 @@ export function sitemapEntries(origin: string, listings: Array<{ id: string; upd
     { url: `${origin}/properties`, changeFrequency: "daily", priority: 0.9 },
     { url: `${origin}/get-app`, changeFrequency: "monthly", priority: 0.3 },
     { url: `${origin}/privacy`, changeFrequency: "yearly", priority: 0.2 },
+    { url: `${origin}/terms`, changeFrequency: "yearly", priority: 0.2 },
+    { url: `${origin}/rules`, changeFrequency: "yearly", priority: 0.2 },
+    { url: `${origin}/refunds`, changeFrequency: "yearly", priority: 0.2 },
     ...listings.map((l) => ({
       url: `${origin}/l/${l.id}`,
       ...(l.updated_at ? { lastModified: new Date(l.updated_at) } : {}),

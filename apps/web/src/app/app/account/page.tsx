@@ -49,6 +49,15 @@ export default async function AccountPage() {
           <SubmitButton pendingText="Saving…">Save</SubmitButton>
         </form>
       </Card>
+      <Card className="mt-6 flex max-w-xl flex-wrap items-center justify-between gap-3">
+        <div>
+          <IconTitle icon="chat" size={24} className="font-medium">{say("Help and support", "Help at support")}</IconTitle>
+          <p className="mt-1 text-sm text-zinc-600">{say("Report a problem, and read the terms and policies.", "Mag-report ng problema, at basahin ang terms at policies.")}</p>
+        </div>
+        <Link href="/app/support?from=/app/account" className={buttonClass("secondary")}>
+          {say("Get help", "Humingi ng tulong")}
+        </Link>
+      </Card>
       <Card className="mt-6 max-w-xl">
         <IconTitle icon="key" size={24} className="font-medium">Password</IconTitle>
         <p className="mt-1 text-sm text-zinc-600">

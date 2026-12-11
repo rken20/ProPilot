@@ -82,6 +82,9 @@ describe("the sitemap", () => {
       "https://myhomeseller.example/properties",
       "https://myhomeseller.example/get-app",
       "https://myhomeseller.example/privacy",
+      "https://myhomeseller.example/terms",
+      "https://myhomeseller.example/rules",
+      "https://myhomeseller.example/refunds",
       url,
     ]);
     expect(entries.at(-1)!.lastModified).toEqual(new Date("2026-11-23T05:00:00Z"));

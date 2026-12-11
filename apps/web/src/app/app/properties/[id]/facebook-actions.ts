@@ -1,7 +1,7 @@
 "use server";
 
+import { meteredAnthropic } from "@/lib/api-usage";
 import { appSay } from "@/lib/lang-server";
-import Anthropic from "@anthropic-ai/sdk";
 import { revalidatePath } from "next/cache";
 import { can } from "@propilot/shared";
 import { requireBusiness, requireUser } from "@/lib/auth";
@@ -108,7 +108,7 @@ export async function draftCaption(propertyId: string): Promise<{ caption?: stri
   if (allowed !== true) return { error: say("You've drafted a lot of captions in the last hour. Please try again later.", "Marami ka nang na-draft na caption nitong huling oras. Paki-try ulit mamaya.") };
 
   try {
-    const res = await new Anthropic({ apiKey }).messages.create({
+    const res = await meteredAnthropic({ apiKey }, { feature: "writing", businessId: biz.businessId }).messages.create({
       model: process.env.ANTHROPIC_MODEL || DEFAULT_MODEL,
       ...noThinking(process.env.ANTHROPIC_MODEL || DEFAULT_MODEL),
       max_tokens: 700,

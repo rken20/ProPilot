@@ -379,6 +379,47 @@ await q(`
   from public.prospects p
   where p.id = e.prospect_id and e.created_at > now() - interval '10 minutes' and p.created_at < now() - interval '10 minutes'`);
 
+// Everyone in the sample has agreed to the Terms in force (apps/web/src/lib/legal.ts, TERMS_VERSION).
+await q(`update public.profiles set terms_version = '2026-12-11', terms_accepted_at = created_at`);
+
+// Support: one open report with the error it refers to, one resolved, and a few recorded errors.
+await q(
+  `insert into public.app_errors (ref, source, digest, message, path, route, user_id, business_id, times, created_at, last_seen_at) values
+     ('MH-7A2F9C', 'server', '2817394410', 'Facebook did not answer in time while loading the Page''s recent posts.', '/app/properties/new', 'render: /app/properties/new', $1, $2, 3, now() - interval '5 hours', now() - interval '3 hours'),
+     ('MH-41C0DE', 'client', null, 'The video could not be saved: the browser ran out of memory.', '/app/video', null, $3, $2, 1, now() - interval '2 days', now() - interval '2 days'),
+     ('MH-B19E07', 'server', '1190237745', 'The map link could not be read.', '/app/properties', 'action: /app/properties', null, null, 1, now() - interval '6 days', now() - interval '6 days')`,
+  [MARIA, SAMPLE, PAOLO],
+);
+await q(
+  `insert into public.support_requests (ref, user_id, business_id, category, message, page, error_ref, status, admin_note, created_at, resolved_at, resolved_by) values
+     ('SR-5D21A8', $1, $2, 'bug', 'When I add a property and tap Show recent posts, it loads for a long time and then shows an error.', '/app/properties/new', 'MH-7A2F9C', 'open', null, now() - interval '3 hours', null, null),
+     ('SR-0C77F2', $3, $2, 'billing', 'I paid for Pro by GCash yesterday but my plan still says Basic.', '/app/billing', null, 'resolved', 'Payment found and confirmed. Plan is now Pro.', now() - interval '4 days', now() - interval '4 days' + interval '2 hours', $1)`,
+  [MARIA, SAMPLE, PAOLO],
+);
+
+// API usage: two weeks of AI calls for the sample business, and the balance last entered.
+await q(
+  `insert into public.api_usage (day, provider, model, feature, business_id, calls, errors, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, web_searches)
+   select (now() at time zone 'Asia/Manila')::date - d, 'anthropic', 'claude-haiku-5-5', f.feature, $1,
+          greatest(1, (f.calls * (0.7 + ((d * 7 + f.n) % 6) / 10.0))::int), case when d = 4 and f.feature = 'reply' then 2 else 0 end,
+          (f.calls * f.tin * (0.7 + ((d * 7 + f.n) % 6) / 10.0))::bigint, (f.calls * f.tout * (0.7 + ((d * 7 + f.n) % 6) / 10.0))::bigint,
+          (f.calls * f.cached * (0.7 + ((d * 7 + f.n) % 6) / 10.0))::bigint, 0, case when f.feature = 'price_check' then f.calls * 5 else 0 end
+   from generate_series(0, 13) d,
+        (values ('reply', 1, 60, 700, 420, 1300), ('qualifier', 2, 14, 1850, 600, 0), ('ask', 3, 6, 4350, 600, 0), ('writing', 4, 3, 530, 700, 0),
+                ('reply_helper', 5, 5, 980, 500, 0), ('follow_up', 6, 4, 930, 400, 0), ('video_plan', 7, 1, 4970, 1000, 0)) as f(feature, n, calls, tin, tout, cached)`,
+  [SAMPLE],
+);
+await q(
+  `insert into public.api_usage (day, provider, model, feature, business_id, calls, input_tokens, output_tokens, web_searches) values
+     ((now() at time zone 'Asia/Manila')::date - 2, 'anthropic', 'claude-haiku-5-5', 'price_check', $1, 1, 41000, 2600, 5),
+     ((now() at time zone 'Asia/Manila')::date - 6, 'anthropic', 'claude-haiku-5-5', 'price_check', $1, 1, 38000, 2400, 5),
+     ((now() at time zone 'Asia/Manila')::date - 1, 'anthropic', 'claude-haiku-5-5', 'reply', $2, 18, 13000, 7600, 0),
+     ((now() at time zone 'Asia/Manila')::date, 'resend', '', 'email', '00000000-0000-0000-0000-000000000000', 12, 0, 0, 0),
+     ((now() at time zone 'Asia/Manila')::date - 3, 'resend', '', 'email', '00000000-0000-0000-0000-000000000000', 31, 0, 0, 0)`,
+  [SAMPLE, PRIME],
+);
+await q(`insert into public.api_budgets (provider, balance_usd, balance_at, spent_before_usd, low_at_usd, updated_by) values ('anthropic', 25, now() - interval '9 days', 0.05, 5, $1)`, [MARIA]);
+
 const tables: Record<string, unknown[]> = {};
 const names = await q<{ t: string }>(`select table_name as t from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE' order by 1`);
 const SKIP = new Set(["audit_logs", "rate_limit_counters", "anon_rate_limits", "meta_deletion_requests", "external_searches"]);

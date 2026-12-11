@@ -1,6 +1,6 @@
 "use server";
 
-import Anthropic from "@anthropic-ai/sdk";
+import { meteredAnthropic } from "@/lib/api-usage";
 import { can } from "@propilot/shared";
 import { revalidatePath } from "next/cache";
 import { getProfile, requireBusiness, requireUser } from "@/lib/auth";
@@ -154,7 +154,7 @@ export async function writeFollowUp(prospectId: string): Promise<DraftResult> {
   }
   try {
     const text = await draftFollowUp(
-      new Anthropic({ apiKey }),
+      meteredAnthropic({ apiKey }, { feature: "follow_up", businessId: biz.businessId }),
       process.env.ANTHROPIC_MODEL || DEFAULT_MODEL,
       {
         businessName: biz.businessName,

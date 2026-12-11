@@ -1,3 +1,4 @@
+import { LegalLinks } from "@/components/legal";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, MapPin, Search, ShieldCheck, Star } from "lucide-react";
 import { Icon3d } from "@/components/icon-3d";
@@ -293,6 +294,9 @@ export function PropertiesView({
           </Link>
           <SiteLangToggle lang={lang} tone="dark" />
           <p>Philippines · 3D icons by Microsoft Fluent Emoji (MIT)</p>
+        </div>
+        <div className={`${wrap} border-t border-white/10 py-5`}>
+          <LegalLinks tone="dark" />
         </div>
       </footer>
     </div>

@@ -8,6 +8,8 @@ const TABS = [
   { href: "/admin/accounts", label: "Accounts" },
   { href: "/admin/verification", label: "Verification" },
   { href: "/admin/reports", label: "Reports" },
+  { href: "/admin/support", label: "Support" },
+  { href: "/admin/usage", label: "API usage" },
 ] as const;
 
 /** The way back to the app and the admin screens, shown at the top of each. */

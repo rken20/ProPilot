@@ -1,7 +1,7 @@
 "use server";
 
 import { appSay } from "@/lib/lang-server";
-import Anthropic from "@anthropic-ai/sdk";
+import { meteredAnthropic } from "@/lib/api-usage";
 import { can } from "@propilot/shared";
 import { requireBusiness } from "@/lib/auth";
 import { str } from "@/lib/form";
@@ -51,7 +51,7 @@ export async function importFromPost(prev: ImportState, form: FormData): Promise
 
   let values: Record<string, string>;
   try {
-    values = await fillFromPost(new Anthropic({ apiKey }), process.env.ANTHROPIC_MODEL || DEFAULT_MODEL, post);
+    values = await fillFromPost(meteredAnthropic({ apiKey }, { feature: "post_import", businessId: biz.businessId }), process.env.ANTHROPIC_MODEL || DEFAULT_MODEL, post);
   } catch (e) {
     console.error("post import failed", e instanceof Error ? e.message : e);
     return fail(say("Couldn't read the post just now. Please try again in a minute.", "Hindi nabasa ang post ngayon. Paki-try ulit pagkalipas ng isang minuto."));
@@ -132,7 +132,7 @@ export async function importPagePost(prev: ImportState, form: FormData): Promise
     const { data: ok } = await supabase.rpc("consume_rate_limit", { p_bucket: "post_import_hour", p_limit: 20, p_window_seconds: 3600 });
     if (ok !== true) return fail(say("You've filled a lot of listings from posts today. Please try again later.", "Marami ka nang na-fill na listing mula sa posts ngayong araw. Paki-try ulit mamaya."));
     try {
-      const filled = await fillFromPost(new Anthropic({ apiKey }), process.env.ANTHROPIC_MODEL || DEFAULT_MODEL, message);
+      const filled = await fillFromPost(meteredAnthropic({ apiKey }, { feature: "post_import", businessId: biz.businessId }), process.env.ANTHROPIC_MODEL || DEFAULT_MODEL, message);
       if (Object.keys(filled).length) values = filled;
     } catch (e) {
       console.error("post import failed", e instanceof Error ? e.message : e);

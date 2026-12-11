@@ -5,6 +5,7 @@ import { Avatar } from "@/components/avatar";
 import { Logo } from "@/components/logo";
 import { Nav, type NavItem } from "./nav";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { SupportLink } from "./support-link";
 
 const ROLE_LABEL = { owner: "Owner", admin: "Admin", agent: "Agent", marketing: "Marketing" } as const;
 
@@ -74,7 +75,7 @@ export function AppShell({ current, memberships, fullName, avatarUrl = null, ite
         </Link>
       </header>
 
-      <aside className="hidden flex-col gap-6 bg-gradient-to-b from-grape-800 to-grape-900 px-4 py-6 text-white lg:sticky lg:top-0 lg:flex lg:h-screen">
+      <aside className="hidden flex-col gap-6 bg-gradient-to-b from-grape-800 to-grape-900 px-4 py-6 text-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:overflow-y-auto">
         <Link href="/app" className="px-2">
           <Logo tone="dark" />
         </Link>
@@ -98,6 +99,7 @@ export function AppShell({ current, memberships, fullName, avatarUrl = null, ite
           <Link href="/get-app" data-tour="get-app" className="mt-3 flex items-center gap-2 px-2 text-sm text-white/60 hover:text-white">
             <Smartphone className="size-4" aria-hidden /> Get the app
           </Link>
+          <SupportLink className="mt-3 flex items-center gap-2 px-2 text-sm text-white/60 hover:text-white" />
           <ThemeToggle className="mt-3 flex items-center px-2 text-sm text-white/60 hover:text-white" />
           <form action="/auth/signout" method="post" className="mt-3 px-2">
             <button className="flex items-center gap-2 text-sm text-white/60 hover:text-white">

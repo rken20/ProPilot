@@ -1,3 +1,4 @@
+import { LegalLinks } from "@/components/legal";
 import { siteLang } from "@/lib/lang-server";
 import { sayIn, type Lang, type Say } from "@/lib/lang";
 import { SiteLangToggle } from "@/components/site-lang-toggle";
@@ -241,6 +242,9 @@ export default async function Home() {
             </Link>
             <SiteLangToggle lang={lang} tone="dark" />
             <p>Philippines · 3D icons by Microsoft Fluent Emoji (MIT)</p>
+          </div>
+          <div className={`${wrap} border-t border-white/10 py-5`}>
+            <LegalLinks tone="dark" />
           </div>
         </footer>
       </main>

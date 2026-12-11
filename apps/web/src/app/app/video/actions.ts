@@ -1,7 +1,7 @@
 "use server";
 
+import { meteredAnthropic } from "@/lib/api-usage";
 import { appSay } from "@/lib/lang-server";
-import Anthropic from "@anthropic-ai/sdk";
 import { revalidatePath } from "next/cache";
 import { can } from "@propilot/shared";
 import { requireBusiness, requireUser } from "@/lib/auth";
@@ -57,7 +57,7 @@ export async function suggestAd(propertyId: string, ask?: PlanAsk): Promise<{ pl
   const { data: allowed } = await supabase.rpc("consume_rate_limit", { p_bucket: "video_plan", p_limit: 40, p_window_seconds: 3600 });
   // Without the AI (no key, or too many requests this hour) the plan comes from the listing's own facts.
   // Looking at the photos takes a little longer than text alone; the page allows 30 seconds in all.
-  const client = apiKey && allowed === true ? new Anthropic({ apiKey, timeout: 13_000, maxRetries: 0 }) : null;
+  const client = apiKey && allowed === true ? meteredAnthropic({ apiKey, timeout: 13_000, maxRetries: 0 }, { feature: "video_plan", businessId: biz.businessId }) : null;
   // The page sends these, so they are checked like any other input.
   const template = TEMPLATE_IDS.find((t) => t === ask?.template);
   const take = Number.isInteger(ask?.take) && ask!.take! > 0 ? Math.min(ask!.take!, 50) : 0;

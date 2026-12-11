@@ -1,5 +1,5 @@
+import { meteredAnthropic } from "@/lib/api-usage";
 import "server-only";
-import Anthropic from "@anthropic-ai/sdk";
 import { sendEmail, esc } from "./email";
 import { pageWithToken } from "./facebook-pages";
 import { DEFAULT_MODEL } from "./listing-assistant";
@@ -307,7 +307,7 @@ export async function aiTurn(admin: Admin, conv: ConvRef, opts: { name: string; 
   const turns: Turn[] = (history ?? []).reverse().map((m) => ({ from: m.sender as Turn["from"], text: m.body as string }));
   const listings = (props ?? []) as MessengerListing[];
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
-  const result = await messengerReply(new Anthropic({ apiKey: opts.apiKey }), process.env.ANTHROPIC_MODEL || DEFAULT_MODEL, {
+  const result = await messengerReply(meteredAnthropic({ apiKey: opts.apiKey }, { feature: "reply", businessId: conv.business_id as string }), process.env.ANTHROPIC_MODEL || DEFAULT_MODEL, {
     pageName: opts.name,
     listings,
     history: turns,

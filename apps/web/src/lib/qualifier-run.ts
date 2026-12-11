@@ -1,5 +1,5 @@
+import { meterBusiness, meteredAnthropic } from "@/lib/api-usage";
 import "server-only";
-import Anthropic from "@anthropic-ai/sdk";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DEFAULT_MODEL } from "@/lib/listing-assistant";
 import { OPEN_STAGES } from "@/lib/pipeline";
@@ -39,7 +39,7 @@ type ProspectRow = {
 
 export function anthropicFromEnv() {
   const apiKey = process.env.ANTHROPIC_API_KEY;
-  return apiKey ? { client: new Anthropic({ apiKey }), model: process.env.ANTHROPIC_MODEL || DEFAULT_MODEL } : null;
+  return apiKey ? { client: meteredAnthropic({ apiKey }, { feature: "qualifier" }), model: process.env.ANTHROPIC_MODEL || DEFAULT_MODEL } : null;
 }
 
 async function loadContext(admin: SupabaseClient, businessId: string, p: ProspectRow, now: Date): Promise<QualifyContext> {
@@ -126,6 +126,8 @@ export async function qualifyProspect(
 
   let q;
   try {
+    // One client serves every business in a run: say whose call this is, for the usage counter.
+    meterBusiness(ai.client, businessId);
     q = await qualify(ai.client, ai.model, ctx);
   } catch (e) {
     console.error("[agents] qualify failed:", e instanceof Error ? e.message : String(e));

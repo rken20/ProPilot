@@ -11,6 +11,7 @@ import { mediaUrl } from "@/lib/media";
 import { formatPeso } from "@/lib/money";
 import { TYPE_LABEL } from "@/lib/property-labels";
 import { sizeFacts } from "@/lib/property-size";
+import { LegalLinks } from "@/components/legal";
 import type { PublicListing } from "@/lib/public-listing";
 import { Gallery } from "./gallery";
 import { LoanEstimator } from "./loan-estimator";
@@ -227,6 +228,7 @@ export function PublicListingView({
       <footer className="border-t border-line py-6 text-center text-xs text-muted">
         {say("Shared with", "Shinare gamit ang")} <Link href="/" className="font-semibold text-grape-700">MyHomeSeller</Link>
         {say(", the AI sales assistant for property owners and agents.", ", ang AI sales assistant ng mga property owner at agent.")}
+        <LegalLinks className="mt-3 justify-center text-xs" />
       </footer>
     </div>
   );

@@ -1,7 +1,7 @@
 "use server";
 
+import { meteredAnthropic } from "@/lib/api-usage";
 import { appSay } from "@/lib/lang-server";
-import Anthropic from "@anthropic-ai/sdk";
 import { can } from "@propilot/shared";
 import { getProfile, requireBusiness } from "@/lib/auth";
 import { DEFAULT_MODEL } from "@/lib/listing-assistant";
@@ -34,7 +34,7 @@ async function context(conversationId: string) {
     .limit(40);
   if (!msgs?.length) return { error: say("There's nothing in this chat yet.", "Wala pang laman ang chat na ito.") } as const;
   const turns: HelperTurn[] = msgs.reverse().map((m) => ({ from: m.sender as HelperTurn["from"], text: m.body as string }));
-  return { biz, supabase, turns, client: new Anthropic({ apiKey }), model: process.env.ANTHROPIC_MODEL || DEFAULT_MODEL } as const;
+  return { biz, supabase, turns, client: meteredAnthropic({ apiKey }, { feature: "reply_helper", businessId: biz.businessId }), model: process.env.ANTHROPIC_MODEL || DEFAULT_MODEL } as const;
 }
 
 export async function summarizeConversation(conversationId: string): Promise<Result<Summary>> {

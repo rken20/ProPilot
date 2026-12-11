@@ -2,14 +2,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Logo } from "@/components/logo";
+import { LegalLinks } from "@/components/legal";
+import { OPERATOR, contactEmail } from "@/lib/legal";
 
 export const metadata: Metadata = { title: "Privacy policy · MyHomeSeller", alternates: { canonical: "/privacy" } };
 
-const UPDATED = "10 December 2026";
+const UPDATED = "11 December 2026";
 
 /** Public privacy policy (also the URL registered with Meta and Google). */
 export default function PrivacyPage() {
-  const contact = process.env.PRIVACY_CONTACT_EMAIL;
+  const contact = contactEmail();
   return (
     <div className="min-h-svh bg-surface">
       <header className="mx-auto flex max-w-3xl items-center justify-between px-6 py-6">
@@ -17,22 +19,32 @@ export default function PrivacyPage() {
           <Logo />
         </Link>
       </header>
-      <main className="mx-auto max-w-3xl px-6 pb-24">
+      <main className="mx-auto max-w-3xl px-6 pb-16">
         <h1 className="font-display text-[2.6rem] leading-tight font-medium">Privacy policy</h1>
-        <p className="mt-2 text-sm text-muted">Last updated {UPDATED}. MyHomeSeller is in beta in the Philippines.</p>
+        <p className="mt-2 text-sm text-muted">
+          Last updated {UPDATED}. MyHomeSeller is operated by {OPERATOR}, in the Philippines, and is in beta.
+        </p>
 
         <div className="mt-10 space-y-10 text-[15px] leading-relaxed text-ink/90">
           <Section title="What MyHomeSeller is">
             <p>
               MyHomeSeller helps property owners, agents and brokers list properties, answer the people who ask about them
               and follow up. Each listing can have a public page where anyone can send an inquiry. This policy explains what personal data MyHomeSeller handles,
-              why, and what you can do about it under the Data Privacy Act of 2012 (Republic Act 10173).
+              why, and what you can do about it under the Data Privacy Act of 2012 (Republic Act 10173). {OPERATOR} decides
+              how the data described here is used and is responsible for it. A business that lists on MyHomeSeller is
+              responsible for how it uses the inquiries and leads it receives.
             </p>
           </Section>
 
           <Section title="What we collect">
             <ul className="list-disc space-y-2 pl-5">
-              <li>Your account: name and email address.</li>
+              <li>Your account: name and email address, and the version of the Terms of Use you agreed to and when.</li>
+              <li>
+                Support and errors: what you write when you report a problem, and the page you were on. When something
+                breaks, we record the error&apos;s text, the page, the time and the account it happened to, so we can fix
+                it. We don&apos;t record passwords, messages or what you typed into a form.
+              </li>
+              <li>AI and email counts: how many AI calls and emails each business used. Numbers only, never the content.</li>
               <li>For businesses: your business name, team members and their roles, your listings and their photos.</li>
               <li>
                 Inquiries sent from a listing&apos;s public page: your name, mobile number, email if you give it, preferred
@@ -139,6 +151,7 @@ export default function PrivacyPage() {
           <Section title="How long we keep it">
             <ul className="list-disc space-y-2 pl-5">
               <li>Your account and listings: until you delete them or ask us to delete your account.</li>
+              <li>The error log: 90 days. Support requests: 24 months.</li>
               <li>Inquiries from public pages: with the business&apos;s leads, until the business deletes them.</li>
               <li>Messenger conversations: deleted 12 months after the last message.</li>
               <li>
@@ -161,6 +174,14 @@ export default function PrivacyPage() {
               AI in Facebook under Settings and privacy, then Settings, then Business integrations (or Apps and websites).
               When you do and ask for your data to be deleted, Facebook tells us and we delete every Page token you
               connected and the login token kept for boosts. You&apos;ll get a confirmation code you can check on our deletion status page.
+            </p>
+          </Section>
+
+          <Section title="Cookies">
+            <p>
+              MyHomeSeller uses only the cookies it needs to work: to keep you signed in, remember your language and the
+              plan you picked, and protect sign-in with Google and Facebook. There are no advertising or tracking
+              cookies, and we don&apos;t use analytics that follow you across sites.
             </p>
           </Section>
 
@@ -195,6 +216,11 @@ export default function PrivacyPage() {
           </Section>
         </div>
       </main>
+      <footer className="border-t border-line">
+        <div className="mx-auto max-w-3xl px-6 py-8">
+          <LegalLinks />
+        </div>
+      </footer>
     </div>
   );
 }
